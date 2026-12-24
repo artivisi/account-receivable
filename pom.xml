@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.0</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
@@ -21,6 +21,24 @@
         <java.version>25</java.version>
         <playwright.version>1.60.0</playwright.version>
     </properties>
+
+    <!-- Compression libraries of the Kafka client. The versions kafka-clients asks for have published
+         advisories (unbounded allocation and out-of-range writes on crafted input); these are the
+         fixed releases. Remove once kafka-clients itself depends on them. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>1.1.10.9</version>
+            </dependency>
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>1.11.4</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>

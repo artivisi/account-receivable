@@ -55,6 +55,11 @@ class ApiAuthenticationIntegrationTest extends AbstractIntegrationTest {
                 .post("/api/invoices").then().statusCode(401);
         given().header(ANONYMOUS, "1").post("/api/invoices/x/write-off?reason=x").then().statusCode(401);
         given().header(ANONYMOUS, "1").get("/api/no-such-path").then().statusCode(401);
+        // Path variants a matcher might normalise differently from the dispatcher.
+        given().header(ANONYMOUS, "1").get("/api/debtors/").then().statusCode(401);
+        given().header(ANONYMOUS, "1").urlEncodingEnabled(false).get("/api//debtors").then().statusCode(org.hamcrest.Matchers.oneOf(400, 401));
+        given().header(ANONYMOUS, "1").redirects().follow(false).get("/admin/api-clients/")
+                .then().statusCode(302);
     }
 
     @Test
