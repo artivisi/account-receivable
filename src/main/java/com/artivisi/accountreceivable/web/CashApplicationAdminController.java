@@ -133,7 +133,7 @@ public class CashApplicationAdminController {
                 }
             }
             unappliedCash.allocate(id, allocations, principal.getName());
-            ra.addFlashAttribute("msg", "Alokasi tersimpan");
+            ra.addFlashAttribute("msg", "Alokasi sudah disimpan");
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -145,7 +145,7 @@ public class CashApplicationAdminController {
                          Principal principal, RedirectAttributes ra) {
         try {
             unappliedCash.refund(id, note, reference, principal.getName());
-            ra.addFlashAttribute("msg", "Pengembalian dana tercatat");
+            ra.addFlashAttribute("msg", "Pengembalian dana sudah dicatat");
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

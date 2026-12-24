@@ -39,7 +39,7 @@
                               th:class="${o.resolveUnappliedCash} ? 'badge-ok' : 'badge-muted'"
                               th:text="${o.resolveUnappliedCash} ? 'BOLEH' : 'TIDAK'"></span>
                         <button th:id="'btn-toggle-resolve-cash-' + ${o.username}" class="text-primary-700 hover:underline"
-                                type="submit" th:text="${o.resolveUnappliedCash} ? 'Cabut' : 'Beri hak'">Toggle</button>
+                                type="submit" th:text="${o.resolveUnappliedCash} ? 'Cabut Hak' : 'Beri Hak'">Toggle</button>
                     </form>
                 </td>
                 <td class="td">

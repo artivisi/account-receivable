@@ -7,14 +7,14 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 id="page-title" class="text-2xl font-semibold text-slate-900">Aplikasi Kas</h1>
-            <p id="page-subtitle" class="mt-1 text-sm text-slate-500">Pembayaran gateway → alokasi ke faktur / cicilan · idempoten per referensi</p>
+            <p id="page-subtitle" class="mt-1 text-sm text-slate-500">Pembayaran dari payment gateway beserta alokasinya ke faktur atau cicilan</p>
         </div>
         <button id="btn-export-csv" type="button" class="btn-ghost">Ekspor CSV</button>
     </div>
 
     <div id="unapplied-banner" th:if="${unappliedCount > 0}"
          class="flex items-center justify-between rounded-lg border border-[#e7c2be] bg-[#fbf1f0] px-4 py-3 text-sm text-[#a33b32]">
-        <span th:text="${unappliedCount} + ' pembayaran masih menyimpan dana yang belum dialokasikan.'"></span>
+        <span th:text="${unappliedCount} + ' pembayaran belum dialokasikan seluruhnya.'"></span>
         <a id="btn-review-unapplied" class="btn-danger" th:href="@{/admin/cash-applications(status='UNAPPLIED')}">Tinjau</a>
     </div>
 
@@ -22,7 +22,7 @@
          salah ada di aplikasi penagih, jadi satu-satunya cara memunculkannya adalah spanduk ini. -->
     <div id="upstream-missing-banner" th:if="${upstreamMissingCount > 0}"
          class="flex items-center justify-between rounded-lg border border-[#e7c2be] bg-[#fbf1f0] px-4 py-3 text-sm text-[#a33b32]">
-        <span th:text="${upstreamMissingCount} + ' pembayaran sudah diterima di sini tetapi belum tercatat di aplikasi penagih — debitur yang membayar masih tampak menunggak di sana.'"></span>
+        <span th:text="${upstreamMissingCount} + ' pembayaran sudah tercatat di aplikasi piutang ini, tetapi belum tercatat di aplikasi penagih (aplikasi yang menerbitkan tagihan). Di aplikasi penagih, debitur yang membayar masih tampak menunggak.'"></span>
         <a id="btn-review-upstream-missing" class="btn-danger"
            th:href="@{/admin/cash-applications/upstream-missing}">Tinjau</a>
     </div>
@@ -32,12 +32,12 @@
             <table id="cash-application-table" class="data-table">
                 <thead class="bg-slate-50">
                 <tr>
-                    <th class="th">Ref Pembayaran</th>
+                    <th class="th">Referensi Pembayaran</th>
                     <th class="th">Diterima</th>
                     <th class="th">Debitur</th>
                     <th class="th text-right">Jumlah</th>
                     <th class="th">Alokasi</th>
-                    <th class="th">Via</th>
+                    <th class="th">Nomor VA</th>
                     <th class="th">Status</th>
                 </tr>
                 </thead>
@@ -55,18 +55,18 @@
                             th:id="'cash-application-allocation-' + ${a.paymentReference} + '-' + ${st.index}"
                             th:href="@{/admin/invoices/{id}(id=${al.invoiceId})}"
                             th:text="${al.label}"></a><span th:if="${!st.last}">, </span></th:block>
-                        <span th:if="${a.allocations.isEmpty()}" class="text-slate-400">— tanpa alokasi —</span>
+                        <span th:if="${a.allocations.isEmpty()}" class="text-slate-400">belum ada alokasi</span>
                     </td>
                     <td class="td font-mono" th:text="${a.vaNumber} ?: '—'"></td>
                     <td class="td">
-                        <span th:if="${a.status.name() == 'APPLIED'}" class="badge-ok">APPLIED</span>
-                        <span th:if="${a.status.name() == 'UNAPPLIED'}" class="badge-danger">UNAPPLIED</span>
+                        <span th:if="${a.status.name() == 'APPLIED'}" class="badge-ok">TERALOKASI</span>
+                        <span th:if="${a.status.name() == 'UNAPPLIED'}" class="badge-danger">BELUM DIALOKASIKAN</span>
                         <span th:if="${a.status.name() == 'PARTIALLY_APPLIED'}" class="badge-warn">SEBAGIAN</span>
                         <span th:if="${a.status.name() == 'REFUNDED'}" class="badge-muted">DIKEMBALIKAN</span>
-                        <span th:if="${a.status.name() == 'REVERSED'}" class="badge-muted">REVERSED</span>
+                        <span th:if="${a.status.name() == 'REVERSED'}" class="badge-muted">DITARIK KEMBALI</span>
                     </td>
                 </tr>
-                <tr th:if="${cashApplications.isEmpty()}"><td id="cash-application-empty" class="td text-slate-400" colspan="7">Belum ada aplikasi kas.</td></tr>
+                <tr th:if="${cashApplications.isEmpty()}"><td id="cash-application-empty" class="td text-slate-400" colspan="7">Belum ada pembayaran.</td></tr>
                 </tbody>
             </table>
         </div>

@@ -52,8 +52,8 @@ public class OperatorAdminController {
                                           RedirectAttributes ra) {
         service.setResolveUnappliedCash(id, granted);
         ra.addFlashAttribute("msg", granted
-                ? "Hak menyelesaikan kas belum teralokasi diberikan; berlaku pada login berikutnya"
-                : "Hak menyelesaikan kas belum teralokasi dicabut; berlaku pada login berikutnya");
+                ? "Hak Kas Belum Teralokasi sudah diberikan dan aktif setelah pengguna login ulang"
+                : "Hak Kas Belum Teralokasi sudah dicabut dan tidak berlaku lagi setelah pengguna login ulang");
         return "redirect:/admin/operators";
     }
 

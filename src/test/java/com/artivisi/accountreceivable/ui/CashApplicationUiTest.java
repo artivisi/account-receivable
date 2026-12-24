@@ -39,6 +39,6 @@ class CashApplicationUiTest extends PlaywrightTestBase {
         assertThat(page.locator("#cash-application-row-" + bankRef)).containsText(bankRef);
         assertThat(page.locator("#cash-application-row-" + bankRef)).containsText(invoiceNumber);
         assertThat(page.locator("#cash-application-row-" + bankRef)).containsText("Debitur " + debtor);
-        assertThat(page.locator("#cash-application-row-" + bankRef)).containsText("APPLIED");
+        assertThat(page.locator("#cash-application-row-" + bankRef)).containsText("TERALOKASI");
     }
 }

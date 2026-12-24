@@ -9,9 +9,9 @@
             Pembayaran Belum Tercatat di Aplikasi Penagih
         </h1>
         <p class="mt-1 text-sm text-slate-500">
-            Pembayaran yang <strong>sudah diterima dan sudah benar di sini</strong>, tetapi tidak
-            pernah tercatat di aplikasi yang menerbitkan tagihannya. Debitur sudah membayar,
-            tetapi di aplikasi penagih masih tampak menunggak.
+            Pembayaran yang <strong>sudah diterima dan sudah tercatat dengan benar di aplikasi piutang ini</strong>,
+            tetapi tidak pernah tercatat di aplikasi penagih, yaitu aplikasi yang menerbitkan tagihannya.
+            Debitur sudah membayar, tetapi di aplikasi penagih masih tampak menunggak.
         </p>
     </div>
 
@@ -21,9 +21,9 @@
     <!-- Uangnya tidak hilang, dan tidak ada yang perlu diperbaiki di buku ini — justru karena buku
          ini benar, selisihnya tidak bisa terlihat dari sini dan harus dilaporkan pemeriksaan luar. -->
     <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
-        <strong>Uangnya sudah masuk.</strong> Yang perlu dikerjakan ada di aplikasi penagih, bukan di
-        sini: catat pembayarannya di sana supaya debitur tidak ditagih lagi dan layanannya tidak
-        diblokir. Setelah itu tandai barisnya <em>Sudah dicatat</em>.
+        <strong>Dana sudah diterima.</strong> Tindak lanjutnya dilakukan di aplikasi penagih. Catat
+        pembayaran tersebut di aplikasi penagih supaya debitur tidak ditagih lagi dan layanannya tidak
+        diblokir. Setelah itu, tandai barisnya <em>Sudah dicatat</em> pada halaman ini.
     </div>
 
     <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -51,7 +51,7 @@
                     <form sec:authorize="hasAnyRole('ADMIN','OPERATOR')" method="post" class="flex items-center gap-1"
                           th:action="@{/admin/cash-applications/{id}/upstream-cleared(id=${row.id})}">
                         <input th:id="'input-cleared-note-' + ${row.id}" name="note" required maxlength="255"
-                               placeholder="Sudah dicatat di mana / oleh siapa"
+                               placeholder="Dicatat di mana dan oleh siapa"
                                class="w-56 rounded-md border border-slate-300 px-2 py-1 text-xs">
                         <button th:id="'btn-cleared-' + ${row.id}" class="btn-ghost px-2 py-1 text-xs"
                                 type="submit">Sudah dicatat</button>
@@ -60,7 +60,7 @@
             </tr>
             <tr th:if="${rows.isEmpty()}">
                 <td class="td text-slate-500" colspan="5">
-                    Tidak ada pembayaran yang tertinggal di aplikasi penagih.
+                    Semua pembayaran sudah tercatat di aplikasi penagih.
                 </td>
             </tr>
             </tbody>
@@ -78,10 +78,11 @@
     </div>
 
     <p class="mt-6 text-xs text-slate-400">
-        Baris di sini dilaporkan pemeriksaan yang membandingkan pembayaran di gateway dengan catatan
-        aplikasi penagih. Selisihnya tidak bisa dilihat dari buku ini sendiri: di sini fakturnya sudah
-        LUNAS dan kasnya sudah teralokasi — semuanya benar. Baris yang sudah ditandai tetap disimpan,
-        supaya debitur yang pembayarannya berulang kali tertinggal bisa dibedakan dari kejadian sekali.
+        Baris pada halaman ini berasal dari pemeriksaan yang membandingkan pembayaran di payment gateway
+        dengan catatan aplikasi penagih. Selisih tersebut tidak terlihat dari data aplikasi piutang ini saja,
+        karena di aplikasi piutang ini fakturnya sudah LUNAS dan pembayarannya sudah dialokasikan.
+        Baris yang sudah ditandai tetap disimpan agar debitur yang pembayarannya berulang kali tidak
+        tercatat di aplikasi penagih dapat dikenali.
     </p>
 </main>
 </body>

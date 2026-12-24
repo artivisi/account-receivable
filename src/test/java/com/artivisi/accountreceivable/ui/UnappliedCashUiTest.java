@@ -72,7 +72,7 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         login(username, "rahasia-" + username);
 
         openPayment(parked.reference());
-        assertThat(page.locator("#cash-status")).containsText("UNAPPLIED");
+        assertThat(page.locator("#cash-status")).containsText("BELUM DIALOKASIKAN");
         assertThat(page.locator("#cash-note")).containsText("CANCELLED");
         // The reason is taken apart, not left as one line of system text.
         assertThat(page.locator("#origin-cause")).hasText("Faktur yang dibayar sudah dibatalkan.");
@@ -158,11 +158,11 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         page.fill("#allocate-amount-" + parked.openInvoiceNumber(), "350000");
         page.click("#btn-allocate");
         assertThat(page.locator("#flash-error")).containsText("exceeds");
-        assertThat(page.locator("#cash-status")).containsText("UNAPPLIED");
+        assertThat(page.locator("#cash-status")).containsText("BELUM DIALOKASIKAN");
 
         page.fill("#allocate-amount-" + parked.openInvoiceNumber(), "300000");
         page.click("#btn-allocate");
-        assertThat(page.locator("#flash-msg")).containsText("Alokasi tersimpan");
+        assertThat(page.locator("#flash-msg")).containsText("Alokasi sudah disimpan");
         assertThat(page.locator("#cash-status")).containsText("SEBAGIAN");
         assertThat(page.locator("#cash-line-0")).containsText(parked.openInvoiceNumber());
         assertThat(page.locator("#payable-empty")).isVisible();
@@ -170,8 +170,8 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         page.fill("#refund-reference", "TRF-" + parked.reference());
         page.fill("#refund-note", "kelebihan dikembalikan");
         page.click("#btn-refund");
-        assertThat(page.locator("#flash-msg")).containsText("Pengembalian dana tercatat");
-        assertThat(page.locator("#cash-status")).containsText("APPLIED");
+        assertThat(page.locator("#flash-msg")).containsText("Pengembalian dana sudah dicatat");
+        assertThat(page.locator("#cash-status")).containsText("TERALOKASI");
         assertThat(page.locator("#cash-refund")).containsText("TRF-" + parked.reference());
         assertThat(page.locator("#refund-form")).hasCount(0);
         assertThat(page.locator("#cash-guide")).hasCount(0);
