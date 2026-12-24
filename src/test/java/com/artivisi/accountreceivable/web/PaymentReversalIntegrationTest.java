@@ -1,7 +1,14 @@
 package com.artivisi.accountreceivable.web;
 
 import com.artivisi.accountreceivable.AbstractIntegrationTest;
+import com.artivisi.accountreceivable.entity.CashApplication;
+import com.artivisi.accountreceivable.entity.CashApplicationStatus;
+import com.artivisi.accountreceivable.entity.Charge;
+import com.artivisi.accountreceivable.entity.ChargeStatus;
 import com.artivisi.accountreceivable.entity.ContractEventOutbox;
+import com.artivisi.accountreceivable.entity.PaymentSource;
+import com.artivisi.accountreceivable.repository.CashApplicationRepository;
+import com.artivisi.accountreceivable.repository.ChargeRepository;
 import com.artivisi.accountreceivable.repository.ContractEventOutboxRepository;
 import io.restassured.path.json.JsonPath;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +29,21 @@ import static org.hamcrest.Matchers.equalTo;
 class PaymentReversalIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired ContractEventOutboxRepository outbox;
+    @Autowired ChargeRepository chargeRepository;
+    @Autowired CashApplicationRepository cashApplications;
+
+    /** A PAYMENT_REVERSED as the gateway sends it: the charge it left behind, and where it falls. */
+    private static String reversal(String consumerReference, String chargeStatus, int amount,
+                                   String bankReference, long sequence, int activeVaCount) {
+        return "{\"eventType\":\"PAYMENT_REVERSED\",\"consumerReference\":\"" + consumerReference
+                + "\",\"sequence\":" + sequence + ",\"occurredAt\":\"2026-01-05T03:00:00Z\""
+                + ",\"chargeStatus\":\"" + chargeStatus + "\",\"activeVaCount\":" + activeVaCount
+                + ",\"paymentAmount\":" + amount + ",\"bankReference\":\"" + bankReference + "\"}";
+    }
+
+    private Charge chargeOf(String invoiceId) {
+        return chargeRepository.findByInvoiceId(invoiceId).getFirst();
+    }
 
     private void seed(String debtor, String type) {
         given().contentType("application/json")
@@ -58,7 +80,7 @@ class PaymentReversalIntegrationTest extends AbstractIntegrationTest {
         given().when().get("/api/invoices/{id}", invoiceId)
                 .then().statusCode(200).body("outstanding", equalTo(600000.0F));
 
-        String reversal = "{\"eventType\":\"PAYMENT_REVERSED\",\"bankReference\":\"BANK-REV-1\"}";
+        String reversal = reversal(invoiceId, "ACTIVE", 400000, "BANK-REV-1", 2, 1);
         given().contentType("application/json").header("X-Signature", sign(reversal)).body(reversal)
                 .when().post("/webhooks/gateway")
                 .then().statusCode(200).body("status", equalTo("REVERSED"));
@@ -77,11 +99,93 @@ class PaymentReversalIntegrationTest extends AbstractIntegrationTest {
 
     }
 
+    /**
+     * A reversal can reach AR before the payment it reverses: the payment's delivery failed for good,
+     * the gateway does not hold later events behind a failed one, and an operator replays it
+     * afterwards. Acknowledging the reversal with nothing kept meant the replayed payment was booked
+     * as new money — money the bank had already taken back.
+     */
     @Test
-    void reversal_ofUnknownReference_isAcknowledged() {
-        String reversal = "{\"eventType\":\"PAYMENT_REVERSED\",\"bankReference\":\"BANK-NOPE\"}";
+    void reversalThatArrivesBeforeItsPayment_stopsThePaymentFromBeingBooked() {
+        seed("rev-early", "rev-early-type");
+        String invoiceId = issueAndCharge("rev-early", "rev-early-type", 700000);
+
+        postWebhook(reversal(invoiceId, "ACTIVE", 700000, "BANK-REV-EARLY", 2, 1));
+
+        CashApplication held = cashApplications
+                .findBySourceAndPaymentReference(PaymentSource.GATEWAY, "BANK-REV-EARLY").orElseThrow();
+        assertThat(held.getStatus()).isEqualTo(CashApplicationStatus.REVERSED);
+        assertThat(held.getAmount()).isEqualByComparingTo("700000");
+        assertThat(held.getReversedAt()).isNotNull();
+
+        // The replayed payment, and the CHARGE_PAID that travels with it.
+        postWebhook("{\"eventType\":\"PAYMENT_RECEIVED\",\"consumerReference\":\"" + invoiceId
+                + "\",\"sequence\":1,\"chargeStatus\":\"PAID\",\"activeVaCount\":0"
+                + ",\"paymentAmount\":700000,\"bankReference\":\"BANK-REV-EARLY\"}");
+        postWebhook("{\"eventType\":\"CHARGE_PAID\",\"consumerReference\":\"" + invoiceId
+                + "\",\"sequence\":1,\"chargeStatus\":\"PAID\",\"activeVaCount\":0"
+                + ",\"paymentAmount\":700000,\"bankReference\":\"BANK-REV-EARLY\"}");
+
+        given().when().get("/api/invoices/{id}", invoiceId)
+                .then().statusCode(200)
+                .body("outstanding", equalTo(700000.0F))
+                .body("paymentStatus", equalTo("OPEN"));
+        assertThat(chargeOf(invoiceId).getStatus()).isEqualTo(ChargeStatus.ACTIVE);
+        // Upstream was never told of a payment, so it is not told of a reversal either.
+        assertThat(outbox.findByMessageKeyOrderByCreatedAtAsc("rev-early").stream()
+                .map(ContractEventOutbox::getEventType)
+                .filter(t -> t.startsWith("payment.")))
+                .isEmpty();
+    }
+
+    /** A reversal that does not say what was reversed cannot be recorded, so it is not acknowledged. */
+    @Test
+    void reversal_ofUnknownReference_withoutAnAmount_isRefused() {
+        String reversal = "{\"eventType\":\"PAYMENT_REVERSED\",\"consumerReference\":\"nope\","
+                + "\"chargeStatus\":\"ACTIVE\",\"bankReference\":\"BANK-NOPE\"}";
         given().contentType("application/json").header("X-Signature", sign(reversal)).body(reversal)
-                .when().post("/webhooks/gateway").then().statusCode(200);
+                .when().post("/webhooks/gateway").then().statusCode(400);
+    }
+
+    /** The mirror follows the gateway: a paid charge whose payment went back is collecting again. */
+    @Test
+    void reversal_putsTheChargeBackToWhatTheGatewayReports() {
+        seed("rev-mirror", "rev-mirror-type");
+        String invoiceId = issueAndCharge("rev-mirror", "rev-mirror-type", 300000);
+
+        postWebhook("{\"eventType\":\"PAYMENT_RECEIVED\",\"consumerReference\":\"" + invoiceId
+                + "\",\"sequence\":1,\"chargeStatus\":\"PAID\",\"activeVaCount\":0"
+                + ",\"paymentAmount\":300000,\"bankReference\":\"BANK-REV-MIRROR\"}");
+        assertThat(chargeOf(invoiceId).getStatus()).isEqualTo(ChargeStatus.PAID);
+
+        postWebhook(reversal(invoiceId, "ACTIVE", 300000, "BANK-REV-MIRROR", 3, 1));
+
+        Charge charge = chargeOf(invoiceId);
+        assertThat(charge.getStatus()).isEqualTo(ChargeStatus.ACTIVE);
+        assertThat(charge.getCumulativePaid()).isEqualByComparingTo("0");
+    }
+
+    /**
+     * A replayed event carries the charge as it was when the event happened. Its money still counts
+     * — two payments on one charge are independent — but its status is older than what AR holds.
+     */
+    @Test
+    void latePayment_isBooked_withoutOverwritingANewerChargeStatus() {
+        seed("rev-late", "rev-late-type");
+        String invoiceId = issueAndCharge("rev-late", "rev-late-type", 1000000);
+        String gatewayChargeId = chargeOf(invoiceId).getGatewayChargeId();
+
+        postWebhook("{\"eventType\":\"CHARGE_CANCELLED\",\"chargeId\":\"" + gatewayChargeId
+                + "\",\"consumerReference\":\"" + invoiceId + "\",\"sequence\":2"
+                + ",\"chargeStatus\":\"CANCELLED\",\"activeVaCount\":0}");
+        postWebhook("{\"eventType\":\"PAYMENT_RECEIVED\",\"chargeId\":\"" + gatewayChargeId
+                + "\",\"consumerReference\":\"" + invoiceId + "\",\"sequence\":1"
+                + ",\"chargeStatus\":\"PARTIALLY_PAID\",\"activeVaCount\":1"
+                + ",\"paymentAmount\":400000,\"bankReference\":\"BANK-REV-LATE\"}");
+
+        given().when().get("/api/invoices/{id}", invoiceId)
+                .then().statusCode(200).body("outstanding", equalTo(600000.0F));
+        assertThat(chargeOf(invoiceId).getStatus()).isEqualTo(ChargeStatus.CANCELLED);
     }
 
     /**
@@ -100,7 +204,7 @@ class PaymentReversalIntegrationTest extends AbstractIntegrationTest {
         postWebhook("{\"eventType\":\"PAYMENT_RECEIVED\",\"consumerReference\":\"" + invoiceId
                 + "\",\"chargeStatus\":\"PAID\",\"paymentAmount\":500000,\"bankReference\":\"BANK-REV-EVT\"}");
 
-        String reversal = "{\"eventType\":\"PAYMENT_REVERSED\",\"bankReference\":\"BANK-REV-EVT\"}";
+        String reversal = reversal(invoiceId, "ACTIVE", 500000, "BANK-REV-EVT", 3, 1);
         postWebhook(reversal);
 
         List<ContractEventOutbox> reversed = outbox.findByMessageKeyOrderByCreatedAtAsc("rev-evt").stream()

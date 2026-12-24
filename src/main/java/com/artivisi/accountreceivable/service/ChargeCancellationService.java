@@ -1,6 +1,7 @@
 package com.artivisi.accountreceivable.service;
 
 import com.artivisi.accountreceivable.client.GatewayConsumerClient;
+import com.artivisi.accountreceivable.client.GatewayProblem;
 import com.artivisi.accountreceivable.config.ArGatewayProperties;
 import com.artivisi.accountreceivable.contract.ContractEventService;
 import com.artivisi.accountreceivable.entity.CancellationStatus;
@@ -17,6 +18,8 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Clock;
@@ -118,6 +121,12 @@ public class ChargeCancellationService {
             row.setLastError(null);
             row.setLastResponseCode(null);
             announce(row.getCharge());
+        } catch (HttpClientErrorException.Conflict e) {
+            if (GatewayProblem.of(e).concurrentChange()) {
+                deferAfterConcurrentChange(row, e.getMessage());
+            } else {
+                recordFailure(row, e.getStatusCode().value(), e.getMessage());
+            }
         } catch (RestClientResponseException e) {
             recordFailure(row, e.getStatusCode().value(), e.getMessage());
         } catch (Exception e) {
@@ -157,6 +166,20 @@ public class ChargeCancellationService {
             return;
         }
         contractEvents.chargeCancelled(charge, receivable, reason);
+    }
+
+    /**
+     * The gateway kept answering 409 CONCURRENT_CHANGE through the client's own repeats: something
+     * else is changing this charge right now. That is not an attempt that failed — the gateway wrote
+     * nothing and asked to be asked again — so it does not count toward the limit that ends in
+     * FAILED. Counting it would let a race leave a forgiven bill collecting for good.
+     */
+    private void deferAfterConcurrentChange(ChargeCancellation row, String error) {
+        row.setLastResponseCode(HttpStatus.CONFLICT.value());
+        row.setLastError(error == null ? null : error.substring(0, Math.min(error.length(), ERROR_MAX)));
+        row.setNextAttemptAt(Instant.now(clock).plusSeconds(properties.backoffBaseSeconds()));
+        log.warn("Charge cancellation {} deferred: the gateway reports a concurrent change on charge {}",
+                row.getId(), row.getGatewayChargeId());
     }
 
     private void recordFailure(ChargeCancellation row, Integer responseCode, String error) {

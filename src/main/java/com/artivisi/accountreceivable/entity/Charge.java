@@ -91,6 +91,32 @@ public class Charge extends BaseEntity {
     }
 
     /**
+     * The highest gateway event sequence whose charge status this row has taken. Null until a
+     * numbered event is applied — see {@link #takesStatusFrom}.
+     */
+    private Long lastEventSequence;
+
+    /**
+     * Whether an event with this sequence may set the status, recording it when it may.
+     *
+     * <p>The gateway delivers a charge's events in order, except that a delivery which failed for
+     * good is replayed after the ones that followed it. Such an event describes the charge as it
+     * was, so its status is refused; whatever money it carries is the caller's to apply regardless.
+     * An event without a sequence was queued before the gateway numbered them, which makes it older
+     * than any numbered one: it is taken only while no numbered event has been.
+     */
+    public boolean takesStatusFrom(Long sequence) {
+        if (sequence == null) {
+            return lastEventSequence == null;
+        }
+        if (lastEventSequence != null && sequence <= lastEventSequence) {
+            return false;
+        }
+        lastEventSequence = sequence;
+        return true;
+    }
+
+    /**
      * When a newer bill took this charge's VA number. NULL for every other cancellation, and for
      * anything superseded before the column existed — "we do not know", never "it was not superseded".
      *

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -210,6 +211,55 @@ class CollectionVaReuseIntegrationTest extends AbstractIntegrationTest {
         // Idempotent: a second sweep must not open a third generation.
         sweeper.sweep();
         assertThat(chargesFor(first)).hasSize(2);
+    }
+
+    /**
+     * The bank takes a payment back after the number has moved on to the debtor's next bill. The
+     * gateway applies the reversal and reports the charge ACTIVE with no VA: owed again, payable
+     * nowhere. The number belongs to a different bill, so this one waits behind it exactly as a
+     * superseded bill does, and returns to collection when the number comes free.
+     */
+    @Test
+    void reversalAfterTheNumberWentToAnotherBill_queuesTheReceivableBehindThatBill() {
+        resetGatewayCancelStub();
+        seed("revq-deb", "revq-type");
+
+        String first = issueAndCharge("revq-deb", "revq-type", 3_000_000);
+        String vaNumber = chargesFor(first).getFirst().getVaNumber();
+        settleGatewayCharge(first);
+        payInFull(first, 3_000_000, "REVQ-PAID-1");
+        String second = issueAndCharge("revq-deb", "revq-type", 1_000_000);
+        assertThat(gatewayCancelCount()).as("the number was free; nothing was superseded").isZero();
+
+        String reversal = "{\"eventType\":\"PAYMENT_REVERSED\",\"consumerReference\":\"" + first
+                + "\",\"sequence\":3,\"chargeStatus\":\"ACTIVE\",\"activeVaCount\":0"
+                + ",\"paymentAmount\":3000000,\"bankReference\":\"REVQ-PAID-1\"}";
+        given().contentType("application/json").header("X-Signature", sign(reversal)).body(reversal)
+                .when().post("/webhooks/gateway").then().statusCode(200);
+
+        given().when().get("/api/invoices/{id}", first).then()
+                .body("paymentStatus", equalTo("OPEN")).body("outstanding", equalTo(3_000_000.0F));
+        // The VA-less charge is retired at the gateway too, or its reference would stay ACTIVE there
+        // and answer the next open with a charge nobody can pay.
+        assertThat(gatewayCancelCount()).isEqualTo(1);
+        assertThat(gatewayStatusOfReference(first)).isEqualTo("CANCELLED");
+        Charge reversed = chargesFor(first).getFirst();
+        assertThat(reversed.getStatus()).isEqualTo(ChargeStatus.CANCELLED);
+        assertThat(reversed.getSupersededAt()).isNotNull();
+        // The bill that holds the number now is left alone.
+        assertThat(liveChargeFor(second)).isNotNull();
+        sweeper.sweep();
+        assertThat(liveChargeFor(first)).isNull();
+
+        settleGatewayCharge(second);
+        payInFull(second, 1_000_000, "REVQ-PAID-2");
+        sweeper.sweep();
+
+        Charge reopened = liveChargeFor(first);
+        assertThat(reopened).isNotNull();
+        assertThat(reopened.getVaNumber()).isEqualTo(vaNumber);
+        assertThat(reopened.getAmount()).isEqualByComparingTo("3000000");
+        assertThat(reopened.getConsumerReference()).isEqualTo(first + "#2");
     }
 
     @Test

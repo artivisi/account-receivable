@@ -903,6 +903,10 @@ public class CollectionService {
         CashApplication existing =
                 cashApplicationRepository.findBySourceAndPaymentReference(PaymentSource.GATEWAY, payload.bankReference()).orElse(null);
         if (existing != null) {
+            if (existing.getStatus() == CashApplicationStatus.REVERSED) {
+                log.info("{} for payment {} arrived after its reversal; not booked",
+                        payload.eventType(), payload.bankReference());
+            }
             return CashApplicationResponse.from(existing);
         }
 
@@ -955,7 +959,14 @@ public class CollectionService {
         application.setStatus(CashApplicationStatus.APPLIED);
 
         charge.setCumulativePaid(charge.getCumulativePaid().add(payload.paymentAmount()));
-        charge.setStatus(chargeStatus(payload.chargeStatus()));
+        // The money counts whenever it arrives. The status does not: a replayed delivery describes
+        // the charge as it was, and AR may already hold something newer.
+        if (charge.takesStatusFrom(payload.sequence())) {
+            charge.setStatus(chargeStatus(payload.chargeStatus()));
+        } else {
+            log.info("Payment {} on charge {} arrived late (sequence {}); booked, charge status {} kept",
+                    payload.bankReference(), charge.getConsumerReference(), payload.sequence(), charge.getStatus());
+        }
 
         Invoice receivable = charge.getInvoice() != null
                 ? charge.getInvoice()
@@ -1008,9 +1019,15 @@ public class CollectionService {
     }
 
     /**
-     * Reverse a previously applied payment (gateway PAYMENT_REVERSED). Restores the receivable's
-     * outstanding, marks the cash application REVERSED, and enqueues a reversing journal. Idempotent:
-     * a non-APPLIED application (already reversed / never applied) is a no-op.
+     * Reverse a payment (gateway PAYMENT_REVERSED). Restores the receivable's outstanding, marks the
+     * cash application REVERSED, tells the upstream application, and brings the charge mirror — and
+     * the receivable's collection — into step with what the gateway reports. Idempotent: an
+     * application already REVERSED is a no-op.
+     *
+     * <p>A 200 here is a promise that the reversed money is not, and will never be, counted. Three
+     * shapes of payment can be on file and each has to honour it: one applied to a receivable (undo
+     * the allocation), one parked UNAPPLIED (take it out of the queue an operator books from), and
+     * none at all ({@link #recordReversalOfUnbookedPayment}).
      */
     private CashApplicationResponse reversePayment(GatewayWebhookPayload payload) {
         if (payload.bankReference() == null || payload.bankReference().isBlank()) {
@@ -1019,14 +1036,15 @@ public class CollectionService {
         CashApplication application =
                 cashApplicationRepository.findBySourceAndPaymentReference(PaymentSource.GATEWAY, payload.bankReference()).orElse(null);
         if (application == null) {
-            log.warn("PAYMENT_REVERSED for unknown payment reference {}", payload.bankReference());
-            return new CashApplicationResponse(payload.bankReference(), null, BigDecimal.ZERO,
-                    "no payment to reverse for reference " + payload.bankReference(), null, null, null);
+            return recordReversalOfUnbookedPayment(payload);
         }
-        if (application.getStatus() != CashApplicationStatus.APPLIED) {
+        if (application.getStatus() == CashApplicationStatus.REVERSED) {
             return CashApplicationResponse.from(application);
         }
 
+        // A parked payment has no allocation: nothing was taken off a receivable, nothing was added
+        // to a charge, and upstream was never told. Only the row changes.
+        boolean allocated = !application.getLines().isEmpty();
         for (CashApplicationLine line : application.getLines()) {
             if (line.getInvoice() != null) {
                 invoiceService.reverseInvoicePayment(line.getInvoice().getId(), line.getAllocatedAmount());
@@ -1035,9 +1053,18 @@ public class CollectionService {
             }
         }
         application.setStatus(CashApplicationStatus.REVERSED);
-        application.setNote("reversed by gateway");
+        application.setNote(allocated ? "reversed by gateway"
+                : "reversed by gateway while unapplied: " + application.getNote());
         application.setReversedAt(Instant.now(clock));
         application.setReversalReason("BANK_REVERSED");
+        CashApplication saved = cashApplicationRepository.save(application);
+
+        if (!allocated) {
+            auditService.record("UNAPPLIED_PAYMENT_REVERSED", "CashApplication", saved.getId(),
+                    "amount=" + saved.getAmount() + " ref=" + payload.bankReference());
+            followGatewayAfterReversal(payload);
+            return CashApplicationResponse.from(saved);
+        }
 
         // Not every payment has a charge. One booked from a reconciliation finding carries whichever
         // charge the finding named, which may be none, and a recorded counter payment never has one.
@@ -1050,13 +1077,149 @@ public class CollectionService {
         Invoice receivable = receivableOf(application, charge);
         auditService.record("PAYMENT_REVERSED", "Invoice", receivable.getId(),
                 "amount=" + application.getAmount() + " ref=" + payload.bankReference());
-        CashApplication saved = cashApplicationRepository.save(application);
         // Tell the upstream application. It raised its applicant's status on payment.received and has
         // no way of learning that the money went back.
         contractEvents.paymentReversed(saved, receivable,
                 charge == null ? null : charge.getVaNumber(),
                 charge == null ? null : charge.getEscrowCode());
+
+        followGatewayAfterReversal(payload);
+        if (receivable.isInstallment()) {
+            // A plan is collected on one charge priced at what the plan is worth today, and a leg
+            // that is owed again changes that figure. Same step the periodic sync would take, taken
+            // now; it also reopens the plan when the reversal left it without a live charge.
+            syncPlanCharge(receivable, "INSTALLMENT_DUE");
+        }
         return CashApplicationResponse.from(saved);
+    }
+
+    /**
+     * Record the reversal of a payment AR holds no record of, so that the payment can never be
+     * booked afterwards.
+     *
+     * <p>This order of arrival is real. The gateway delivers one charge's events in sequence, but a
+     * delivery that failed for good does not hold the ones after it, and an operator's replay sends
+     * it last. Until 2026-12 the reversal was logged and answered 200 with nothing kept; the
+     * replayed PAYMENT_RECEIVED then found no application under its reference and was applied as
+     * fresh money — money the bank had already taken back, on a receivable now reading paid.
+     *
+     * <p>The row is the payment's own, under its reference, already REVERSED: the idempotency lookup
+     * that stops a duplicate delivery stops the late original the same way. It has no allocation
+     * lines because nothing was ever allocated, and nothing is announced upstream because upstream
+     * was never told of a payment.
+     */
+    private CashApplicationResponse recordReversalOfUnbookedPayment(GatewayWebhookPayload payload) {
+        if (payload.paymentAmount() == null) {
+            throw new InvalidRequestException("Reversal webhook for " + payload.bankReference()
+                    + ", a payment AR has not booked, carries no paymentAmount: what was reversed cannot be recorded");
+        }
+        Charge charge = chargeNamedBy(payload);
+        Instant now = Instant.now(clock);
+        CashApplication reversed = new CashApplication();
+        reversed.setSource(PaymentSource.GATEWAY);
+        reversed.setPaymentReference(payload.bankReference());
+        reversed.setAmount(payload.paymentAmount());
+        reversed.setReceivedAt(now);
+        reversed.setCharge(charge);
+        // Same rule as a parked payment: the charge's currency, and IDR for a charge AR cannot find.
+        reversed.setCurrency(charge == null ? "IDR" : charge.getCurrency());
+        reversed.setStatus(CashApplicationStatus.REVERSED);
+        reversed.setNote("reversal received before the payment; the payment was never booked");
+        reversed.setReversedAt(now);
+        reversed.setReversalReason("BANK_REVERSED");
+        CashApplication saved = cashApplicationRepository.save(reversed);
+        log.warn("PAYMENT_REVERSED for payment {} which AR has not booked; recorded as reversed so a late"
+                + " delivery of the payment is not applied", payload.bankReference());
+        auditService.record("UNBOOKED_PAYMENT_REVERSED", "CashApplication", saved.getId(),
+                "amount=" + saved.getAmount() + " ref=" + payload.bankReference()
+                        + " consumerReference=" + payload.consumerReference());
+        followGatewayAfterReversal(payload);
+        return CashApplicationResponse.from(saved);
+    }
+
+    /** The charge a webhook is about, by the reference it was opened under; null if AR has none. */
+    private Charge chargeNamedBy(GatewayWebhookPayload payload) {
+        return payload.consumerReference() == null ? null
+                : chargeRepository.findByConsumerReference(payload.consumerReference()).orElse(null);
+    }
+
+    /**
+     * Bring the charge a reversal names into step with the gateway, and keep its receivable
+     * collectible.
+     *
+     * <p>Two things were missing. The status: a payment sets it from the event, a reversal did not,
+     * so the mirror kept PAID on a charge the gateway had reopened. And the case the gateway began
+     * reporting on 2026-12-24 — {@code activeVaCount} 0 on a charge that is collecting again. Its VA
+     * number was issued to a newer charge while it stood paid, so the gateway has nothing to restore:
+     * the debt is back and no number answers for it.
+     *
+     * <p>That charge is retired, at the gateway and here. Left ACTIVE at the gateway its reference
+     * would answer the next open with a charge that has no VA; left ACTIVE here it would read as a
+     * collection. What happens to the receivable is decided from AR's own rows:
+     * <ul>
+     *   <li>an instalment plan — the number went to the plan's own next generation; the caller's
+     *       plan sync prices that charge, or opens one if none is live;</li>
+     *   <li>another live charge for the same target — it already collects this debt;</li>
+     *   <li>otherwise the number went to a different bill, and this one is marked superseded: it
+     *       waits for the number exactly as a bill superseded on issue does, and
+     *       {@link #reopenSupersededReceivable} puts it back when the number is free. Taking the
+     *       number back at once would cancel the newer bill instead.</li>
+     * </ul>
+     *
+     * <p>An event that does not state {@code activeVaCount} states nothing about VAs, and none of
+     * this runs for it.
+     */
+    private void followGatewayAfterReversal(GatewayWebhookPayload payload) {
+        Charge charge = chargeNamedBy(payload);
+        if (charge == null) {
+            return;
+        }
+        if (!charge.takesStatusFrom(payload.sequence())) {
+            log.info("Reversal {} on charge {} arrived late (sequence {}); charge status {} kept",
+                    payload.bankReference(), charge.getConsumerReference(), payload.sequence(), charge.getStatus());
+            return;
+        }
+        ChargeStatus reported = chargeStatus(payload.chargeStatus());
+        if (charge.getStatus() == ChargeStatus.CANCELLED) {
+            if (reported != ChargeStatus.CANCELLED) {
+                log.warn("Reversal {}: the gateway reports charge {} as {} but AR retired it at {};"
+                                + " left retired", payload.bankReference(), charge.getConsumerReference(),
+                        reported, charge.getCancelledAt());
+            }
+            return;
+        }
+        Instant now = Instant.now(clock);
+        if (reported == ChargeStatus.CANCELLED) {
+            charge.cancel(now);
+            return;
+        }
+        charge.setStatus(reported);
+
+        boolean collecting = reported == ChargeStatus.ACTIVE || reported == ChargeStatus.PARTIALLY_PAID;
+        if (!collecting || payload.activeVaCount() == null || payload.activeVaCount() > 0) {
+            return;
+        }
+        gatewayClient.cancelCharge(charge.getGatewayChargeId());
+        boolean plan = charge.getInvoice() != null && charge.getInvoice().isInstallment();
+        List<Charge> sameTarget = charge.getInvoice() != null
+                ? chargeRepository.findByInvoiceId(charge.getInvoice().getId())
+                : chargeRepository.findByInstallmentId(charge.getInstallment().getId());
+        boolean succeeded = sameTarget.stream().anyMatch(c -> !c.getId().equals(charge.getId())
+                && (c.getStatus() == ChargeStatus.ACTIVE || c.getStatus() == ChargeStatus.PARTIALLY_PAID));
+        boolean queued = !plan && !succeeded && isCollectible(targetStatusOf(charge));
+        if (queued) {
+            charge.supersede(now);
+        } else {
+            charge.cancel(now);
+        }
+        auditService.record("CHARGE_RETIRED_AFTER_REVERSAL", "Charge", charge.getId(),
+                "consumerReference=" + charge.getConsumerReference()
+                        + " vaNumber=" + charge.getVaNumber()
+                        + " ref=" + payload.bankReference()
+                        + " outcome=" + (queued ? "QUEUED_FOR_NUMBER" : plan ? "PLAN_SYNC" : "ALREADY_COLLECTING"));
+        log.info("Charge {} (VA {}) is owed again after reversal {} but its number was reissued; retired, {}",
+                charge.getConsumerReference(), charge.getVaNumber(), payload.bankReference(),
+                queued ? "receivable queued for the number" : "receivable collected by its other charge");
     }
 
     /**
@@ -1224,6 +1387,10 @@ public class CollectionService {
             return new CashApplicationResponse(null, null, BigDecimal.ZERO,
                     "unknown charge " + payload.chargeId(), null, null, null);
         }
+        // Not gated on the sequence. Cancellation is final at the gateway — no later event reopens a
+        // cancelled charge — so this one is true however late it arrives. The sequence is recorded
+        // so that an older event arriving after it cannot set the status back.
+        charge.takesStatusFrom(payload.sequence());
         if (charge.getStatus() == ChargeStatus.CANCELLED) {
             return new CashApplicationResponse(null, null, BigDecimal.ZERO,
                     "already cancelled", null, charge.getVaNumber(), null);

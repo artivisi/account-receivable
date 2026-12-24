@@ -53,6 +53,14 @@ public abstract class AbstractIntegrationTest {
     private static final AtomicInteger GW_CANCEL_COUNT = new AtomicInteger();
     private static volatile boolean gatewayCancelFail = false;
 
+    // How many of the next cancel/reprice/extend requests the stub answers 409 CONCURRENT_CHANGE,
+    // as the gateway does when another request changed the charge mid-flight.
+    private static final AtomicInteger GW_CONCURRENT_CHANGES = new AtomicInteger();
+
+    protected static void gatewayConcurrentChanges(int count) {
+        GW_CONCURRENT_CHANGES.set(count);
+    }
+
     // Gateway charge-reprice stub: how a plan's amount-due reaches the payer.
     private static final AtomicInteger GW_REPRICE_COUNT = new AtomicInteger();
     /** Last amount the gateway stub saw on a reprice request. */
@@ -115,6 +123,12 @@ public abstract class AbstractIntegrationTest {
         GATEWAY_STUB.createContext("/api/charges", exchange -> {
             String body = readBody(exchange.getRequestBody());
             String path = exchange.getRequestURI().getPath();
+            if ((path.endsWith("/cancel") || path.endsWith("/reprice") || path.endsWith("/extend"))
+                    && GW_CONCURRENT_CHANGES.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) {
+                respond(exchange, 409, "{\"status\":409,\"title\":\"Conflict\",\"code\":\"CONCURRENT_CHANGE\","
+                        + "\"detail\":\"the charge was changed by another request at the same time\"}");
+                return;
+            }
             if (path.endsWith("/cancel")) {
                 if (gatewayCancelFail) {
                     respond(exchange, 500, "{\"error\":\"stub cancel failure\"}");
@@ -290,6 +304,7 @@ public abstract class AbstractIntegrationTest {
         STUB_CHARGE_STATUS.clear();
         STUB_CHARGE_NUMBER.clear();
         STUB_UNENCODABLE_PAYER_KEYS.clear();
+        GW_CONCURRENT_CHANGES.set(0);
     }
 
     /**

@@ -1,7 +1,11 @@
 package com.artivisi.accountreceivable.web;
 
 import com.artivisi.accountreceivable.AbstractIntegrationTest;
+import com.artivisi.accountreceivable.entity.CancellationStatus;
 import com.artivisi.accountreceivable.entity.Charge;
+import com.artivisi.accountreceivable.entity.ChargeCancellation;
+import com.artivisi.accountreceivable.repository.ChargeCancellationRepository;
+import com.artivisi.accountreceivable.support.ApiClient;
 import com.artivisi.accountreceivable.entity.ChargeStatus;
 import com.artivisi.accountreceivable.repository.ChargeRepository;
 import com.artivisi.accountreceivable.service.ChargeCancellationDispatcher;
@@ -23,6 +27,9 @@ class ChargeCancellationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     ChargeRepository chargeRepository;
+
+    @Autowired
+    ChargeCancellationRepository cancellationRepository;
 
     @BeforeEach
     void reset() {
@@ -115,5 +122,69 @@ class ChargeCancellationIntegrationTest extends AbstractIntegrationTest {
         assertThat(gatewayCancelCount()).isEqualTo(1);
         assertThat(chargeRepository.findById(chargeId).orElseThrow().getStatus())
                 .isEqualTo(ChargeStatus.CANCELLED);
+    }
+
+    /**
+     * 409 CONCURRENT_CHANGE means another request changed the charge while ours was in flight and
+     * nothing was written. It says nothing against the cancellation, so it is repeated at once.
+     */
+    @Test
+    void concurrentChangeAtTheGateway_isRepeated_withinOneDispatch() {
+        seed("cc-d", "cc-d-type");
+        String invoiceId = issueAndCharge("cc-d", "cc-d-type");
+        String chargeId = openCharge(invoiceId);
+        given().queryParam("reason", "uncollectible").when().post("/api/invoices/{id}/write-off", invoiceId).then().statusCode(200);
+
+        gatewayConcurrentChanges(2);
+        dispatcher.dispatchDue();
+
+        assertThat(gatewayCancelCount()).isEqualTo(1);
+        assertThat(chargeRepository.findById(chargeId).orElseThrow().getStatus())
+                .isEqualTo(ChargeStatus.CANCELLED);
+    }
+
+    /**
+     * However long the gateway keeps answering it, a concurrent change never spends the attempts
+     * that end in FAILED: a written-off bill whose VA still collects because of a race is the
+     * failure the outbox exists to prevent.
+     */
+    @Test
+    void concurrentChangeThatPersists_neverFailsTheCancellation() {
+        seed("cc-e", "cc-e-type");
+        String invoiceId = issueAndCharge("cc-e", "cc-e-type");
+        String chargeId = openCharge(invoiceId);
+        String gatewayChargeId = chargeRepository.findById(chargeId).orElseThrow().getGatewayChargeId();
+        given().queryParam("reason", "uncollectible").when().post("/api/invoices/{id}/write-off", invoiceId).then().statusCode(200);
+
+        gatewayConcurrentChanges(1000);
+        for (int i = 0; i < 5; i++) {   // ar.gateway.max-attempts is 3 in tests
+            dispatcher.dispatchDue();
+        }
+        ChargeCancellation row = cancellationRepository.findAll().stream()
+                .filter(c -> c.getGatewayChargeId().equals(gatewayChargeId)).findFirst().orElseThrow();
+        assertThat(row.getStatus()).isEqualTo(CancellationStatus.PENDING);
+        assertThat(row.getAttempts()).isZero();
+        assertThat(row.getLastResponseCode()).isEqualTo(409);
+
+        gatewayConcurrentChanges(0);
+        dispatcher.dispatchDue();
+        assertThat(chargeRepository.findById(chargeId).orElseThrow().getStatus())
+                .isEqualTo(ChargeStatus.CANCELLED);
+    }
+
+    /** The same answer on a reprice: the credit note goes through instead of rolling back. */
+    @Test
+    void concurrentChangeOnReprice_isRepeated() {
+        seed("cc-f", "cc-f-type");
+        String invoiceId = issueAndCharge("cc-f", "cc-f-type");
+        String chargeId = openCharge(invoiceId);
+        int before = gatewayRepriceCount();
+
+        gatewayConcurrentChanges(2);
+        new ApiClient(port, GATEWAY_CLIENT_SECRET).creditNote(invoiceId, 100000, "DISCOUNT", "price corrected");
+
+        assertThat(gatewayRepriceCount()).isEqualTo(before + 1);
+        assertThat(chargeRepository.findById(chargeId).orElseThrow().getAmount())
+                .isEqualByComparingTo("400000");
     }
 }

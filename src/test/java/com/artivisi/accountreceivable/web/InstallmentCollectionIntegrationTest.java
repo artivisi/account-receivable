@@ -82,6 +82,38 @@ class InstallmentCollectionIntegrationTest extends AbstractIntegrationTest {
                 .body("paymentStatus", equalTo("PAID")).body("outstanding", equalTo(0.0F));
     }
 
+    /**
+     * A paid leg rolls the VA over to the next generation, so a reversal of that payment always
+     * finds the number gone: the gateway reports the old charge ACTIVE with no VA. The successor is
+     * the same plan's own charge, so nothing is queued and no third charge is opened — the dead
+     * generation is retired and the live one keeps asking for what the plan is worth today.
+     */
+    @Test
+    void reversingAPaidLeg_afterTheVaRolledOver_leavesTheSuccessorCollecting() {
+        String invoiceId = seedPlan("plan-rev", LocalDate.now().plusDays(10), LocalDate.now().plusDays(40),
+                LocalDate.now().plusDays(70));
+        api.openCharge(invoiceId);
+        payLive(invoiceId, "PLANREV-1", 2_000_000);
+        assertThat(live(invoiceId).getConsumerReference()).isEqualTo(invoiceId + "#2");
+        resetGatewayCancelStub();
+
+        api.rawWebhook("{\"eventType\":\"PAYMENT_REVERSED\",\"consumerReference\":\"" + invoiceId
+                + "\",\"sequence\":3,\"chargeStatus\":\"ACTIVE\",\"activeVaCount\":0"
+                + ",\"paymentAmount\":2000000,\"bankReference\":\"PLANREV-1\"}");
+
+        given().when().get("/api/invoices/{id}", invoiceId).then()
+                .body("outstanding", equalTo(6_000_000.0F));
+        var all = chargeRepository.findByInvoiceId(invoiceId);
+        assertThat(all).hasSize(2);
+        var retired = all.stream().filter(c -> c.getConsumerReference().equals(invoiceId)).findFirst().orElseThrow();
+        assertThat(retired.getStatus()).isEqualTo(ChargeStatus.CANCELLED);
+        assertThat(retired.getSupersededAt()).as("not queued: its successor is the same plan").isNull();
+        assertThat(gatewayCancelCount()).isEqualTo(1);
+        // Leg 1 is owed again and is the earliest unpaid leg: the live charge asks for it.
+        assertThat(live(invoiceId).getConsumerReference()).isEqualTo(invoiceId + "#2");
+        assertThat(live(invoiceId).getAmount()).isEqualByComparingTo("2000000");
+    }
+
     @Test
     void anOverdueLeg_bringsTheNextLegForward_atOnce() {
         // Leg 1 overdue, leg 2 not yet due: the VA asks for 1+2 now, not from leg 2's own date.

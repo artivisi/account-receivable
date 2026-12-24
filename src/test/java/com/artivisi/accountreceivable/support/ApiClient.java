@@ -123,6 +123,12 @@ public class ApiClient {
                 .post("/webhooks/gateway").then().statusCode(200);
     }
 
+    /** Post a signed gateway webhook with exactly this body, for payloads the helpers do not build. */
+    public void rawWebhook(String body) {
+        given().port(port).contentType("application/json").header("X-Signature", sign(body)).body(body)
+                .post("/webhooks/gateway").then().statusCode(200);
+    }
+
     /**
      * The gateway announcing that it retired a charge's VA. Carries no payment — this is a
      * collectability event, not a money one.

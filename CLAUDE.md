@@ -72,6 +72,23 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
   concurrency-safe: a duplicate delivery that races the check-then-insert and trips the unique
   reference constraint is caught and returns the existing application (200), not 500 — the payment
   still applies exactly once (the constraint guarantees it).
+- **Webhook order.** The gateway numbers a charge's events (`sequence`, from 1) and delivers them in
+  order, except that a delivery which failed for good is replayed after the ones that followed it.
+  So money and status are treated differently: a late event's **money is always applied** (two
+  payments on one charge are independent), its **`chargeStatus` only when its sequence is above**
+  `charge.last_event_sequence` (`Charge.takesStatusFrom`). `sequence`, `occurredAt` and
+  `activeVaCount` are null when not stated — never substitute a value.
+- **A 2xx to `PAYMENT_REVERSED` means the money will never be counted.** A reversal for a payment AR
+  has not booked stores that payment's `CashApplication` already `REVERSED`, so the idempotency
+  lookup stops the late original; a parked (UNAPPLIED) payment is taken out of the queue. A reversal
+  also sets the charge mirror from the event. When it reports the charge collecting with
+  `activeVaCount` 0 — its number was reissued while it stood paid — AR cancels that charge at the
+  gateway and decides from its own rows: a plan is re-synced, a target with another live charge
+  needs nothing, and anything else is marked superseded and waits for the number
+  (`followGatewayAfterReversal`). It never takes the number back from the newer bill.
+- **`409 CONCURRENT_CHANGE`** on cancel / reprice / extend means nothing was written and the request
+  should be repeated. `GatewayConsumerClient` repeats it; the cancellation outbox does not count it
+  as an attempt, so it can never end in FAILED because of a race.
 - **VA-number reuse / supersede.** A VA number points to at most one payable bill. If a new charge
   targets a number the gateway still holds active (`409 VA_NUMBER_BUSY`), AR treats the new bill as
   superseding the old: it cancels the charge the refusal names (`heldByConsumerReference`), then

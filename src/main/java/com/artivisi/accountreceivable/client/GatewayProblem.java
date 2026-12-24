@@ -38,6 +38,14 @@ public record GatewayProblem(
                 text(body, "vaNumber"), text(body, "heldByConsumerReference"), text(body, "field"));
     }
 
+    /**
+     * The charge was changed by another request while this one was in flight. The gateway wrote
+     * nothing and says so; repeating the request is the whole remedy.
+     */
+    public boolean concurrentChange() {
+        return "CONCURRENT_CHANGE".equals(code);
+    }
+
     private static String text(JsonNode body, String name) {
         JsonNode node = body.get(name);
         return node == null || node.isNull() ? null : node.asText();

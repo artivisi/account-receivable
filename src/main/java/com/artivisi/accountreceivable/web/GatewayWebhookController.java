@@ -53,6 +53,11 @@ public class GatewayWebhookController {
         } catch (DataIntegrityViolationException raced) {
             // Concurrent redelivery of the same payment won the unique-reference race and committed
             // first; the payment is applied exactly once. Return it idempotently instead of 500.
+            if ("PAYMENT_REVERSED".equals(payload.eventType())) {
+                // A reversal that lost that race lost it to the payment it reverses, which is now
+                // booked. Answering with that booking would acknowledge the reversal and drop it.
+                return collectionService.applyPayment(payload);
+            }
             return collectionService.getAppliedByReference(payload.bankReference());
         }
     }
