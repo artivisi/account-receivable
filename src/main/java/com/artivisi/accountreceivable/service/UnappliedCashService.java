@@ -1,6 +1,7 @@
 package com.artivisi.accountreceivable.service;
 
 import com.artivisi.accountreceivable.dto.UnappliedCashDetail;
+import com.artivisi.accountreceivable.entity.AuditEvent;
 import com.artivisi.accountreceivable.entity.CashApplication;
 import com.artivisi.accountreceivable.entity.CashApplicationLine;
 import com.artivisi.accountreceivable.entity.CashApplicationStatus;
@@ -23,6 +24,8 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What an operator does with a parked gateway payment: allocate it to receivables of the debtor it
@@ -78,8 +81,60 @@ public class UnappliedCashService {
         Debtor debtor = application.debtorOrNull();
         List<Invoice> payable = debtor == null || application.heldAmount().signum() == 0
                 ? List.of() : invoiceRepository.findPayableByDebtorId(debtor.getId());
-        return UnappliedCashDetail.from(application, debtor, payable,
+        return UnappliedCashDetail.from(application, debtor, originOf(application), payable,
                 auditService.historyOf("CashApplication", application.getId()));
+    }
+
+    /** The detail of an invoice cancellation as {@code InvoiceService.cancel} writes it to the audit log. */
+    private static final Pattern CANCELLATION = Pattern.compile(
+            "^\\S+ reason=(\\S+)(?: replacedBy=(\\S+))?(?: note=(.*?))?(?: reference=(\\S+))? by=(\\S+)$");
+
+    /**
+     * Why the payment was parked, for display. Read from the note the webhook wrote, whose leading
+     * words are fixed by {@code CollectionService}; a note in any other form (a migrated row) gives
+     * no cause and the screen shows the note alone.
+     */
+    private UnappliedCashDetail.Origin originOf(CashApplication application) {
+        String note = application.getNote();
+        Charge charge = application.getCharge();
+        String cause = null;
+        if (note != null) {
+            Matcher state = Pattern.compile("^invoice \\S+ is (CANCELLED|WRITTEN_OFF|PAID)\\b").matcher(note);
+            if (state.find()) {
+                cause = state.group(1);
+            } else if (note.startsWith("installment ")) {
+                cause = "INSTALLMENT_CLOSED";
+            } else if (note.startsWith("over-payment:")) {
+                cause = "OVER_PAYMENT";
+            } else if (note.startsWith("no charge for consumerReference")) {
+                cause = "NO_CHARGE";
+            }
+        }
+        if (charge == null) {
+            return new UnappliedCashDetail.Origin(cause, null, null, null, null, null, null);
+        }
+        Invoice paid = charge.getInvoice() != null
+                ? charge.getInvoice() : charge.getInstallment().getSchedule().getInvoice();
+        UnappliedCashDetail.Cancellation cancellation = auditService.historyOf("Invoice", paid.getId()).stream()
+                .filter(e -> "INVOICE_CANCELLED".equals(e.getEventType()))
+                .findFirst().map(this::cancellationOf).orElse(null);
+        return new UnappliedCashDetail.Origin(cause, paid.getId(), paid.getInvoiceNumber(), paid.getPaymentStatus(),
+                paid.getOutstanding(), charge.getStatus().name(), cancellation);
+    }
+
+    private UnappliedCashDetail.Cancellation cancellationOf(AuditEvent event) {
+        Matcher m = CANCELLATION.matcher(event.getDetail());
+        if (!m.matches()) {
+            return new UnappliedCashDetail.Cancellation(event.getCreatedAt(), null, null, null, null, null,
+                    null, null, null, event.getDetail());
+        }
+        Invoice replacement = m.group(2) == null ? null
+                : invoiceRepository.findByInvoiceNumber(m.group(2)).orElse(null);
+        return new UnappliedCashDetail.Cancellation(event.getCreatedAt(), m.group(1), m.group(2),
+                replacement == null ? null : replacement.getId(),
+                replacement == null ? null : replacement.getPaymentStatus(),
+                replacement == null ? null : replacement.getOutstanding(),
+                m.group(3), m.group(4), m.group(5), event.getDetail());
     }
 
     /** The row's id for a payment reference, so a list keyed by reference can link to the detail. */

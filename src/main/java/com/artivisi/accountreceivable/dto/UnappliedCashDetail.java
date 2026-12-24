@@ -39,10 +39,31 @@ public record UnappliedCashDetail(
         Instant refundedAt,
         String refundNote,
         String refundReference,
+        Origin origin,
         List<Line> lines,
         List<Payable> payable,
         List<History> history
 ) {
+    /**
+     * Why the payment was parked, taken apart for the screen. {@code cause} is one of CANCELLED,
+     * WRITTEN_OFF, PAID, INSTALLMENT_CLOSED, OVER_PAYMENT, NO_CHARGE, or null when the note is not
+     * one this version writes (a migrated row), in which case only the note itself is shown. The
+     * invoice figures are the invoice as it is now, not as it was when the payment arrived.
+     */
+    public record Origin(String cause, String invoiceId, String invoiceNumber, PaymentStatus invoiceStatus,
+                         BigDecimal invoiceOutstanding, String chargeStatus, Cancellation cancellation) {
+    }
+
+    /**
+     * The recorded cancellation of the invoice the payment was made on. {@code replacedBy*} is the
+     * invoice that took its place when the cancellation names one; {@code replacedById} is null when
+     * that number is not an invoice in these books.
+     */
+    public record Cancellation(Instant at, String reason, String replacedByNumber, String replacedById,
+                               PaymentStatus replacedByStatus, BigDecimal replacedByOutstanding,
+                               String note, String reference, String decidedBy, String raw) {
+    }
+
     public record Line(String invoiceId, String label, BigDecimal amount) {
     }
 
@@ -53,7 +74,7 @@ public record UnappliedCashDetail(
     public record History(Instant at, String actor, String eventType, String detail) {
     }
 
-    public static UnappliedCashDetail from(CashApplication c, Debtor debtor, List<Invoice> payable,
+    public static UnappliedCashDetail from(CashApplication c, Debtor debtor, Origin origin, List<Invoice> payable,
                                            List<AuditEvent> history) {
         return new UnappliedCashDetail(
                 c.getId(), c.getPaymentReference(), c.getStatus(), c.getAmount(), c.allocatedAmount(),
@@ -61,7 +82,7 @@ public record UnappliedCashDetail(
                 c.vaNumberOrNull(), c.bankOrNull(),
                 debtor == null ? null : debtor.getCode(), debtor == null ? null : debtor.getName(),
                 c.getCharge() == null && c.getLines().isEmpty() && c.heldAmount().signum() > 0,
-                c.getRefundedAt(), c.getRefundNote(), c.getRefundReference(),
+                c.getRefundedAt(), c.getRefundNote(), c.getRefundReference(), origin,
                 c.getLines().stream().map(UnappliedCashDetail::line).toList(),
                 payable.stream().map(i -> new Payable(i.getId(), i.getInvoiceNumber(), i.getInvoiceType().getName(),
                         i.getDueDate(), i.getPaymentStatus(), i.isInstallment(), i.getOutstanding())).toList(),

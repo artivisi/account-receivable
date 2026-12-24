@@ -36,7 +36,6 @@
         <div><div class="label">Nomor VA</div><div id="cash-va" class="font-mono text-sm text-slate-800" th:text="${cash.vaNumber} ?: '—'"></div></div>
         <div><div class="label">Bank</div><div id="cash-bank" class="font-mono text-sm text-slate-800" th:text="${cash.bank} ?: '—'"></div></div>
         <div th:if="${cash.refunded != null}"><div class="label">Dikembalikan</div><div id="cash-refunded" class="font-mono text-sm text-slate-800" th:text="${@money.amount(cash.refunded)}"></div></div>
-        <div class="col-span-2 sm:col-span-4" th:if="${cash.note != null}"><div class="label">Catatan Sistem</div><div id="cash-note" class="text-sm text-slate-800" th:text="${cash.note}"></div></div>
         <div class="col-span-2 sm:col-span-4" th:if="${cash.refunded != null}">
             <div class="label">Pengembalian Dana</div>
             <div id="cash-refund" class="text-sm text-slate-800">
@@ -47,22 +46,107 @@
         </div>
     </div>
 
+    <div id="cash-origin" class="card" th:if="${cash.note != null}">
+        <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Mengapa Belum Teralokasi</div>
+        <dl class="grid grid-cols-1 gap-x-6 gap-y-4 p-6 sm:grid-cols-2">
+            <div class="sm:col-span-2" th:if="${cash.origin.cause != null}">
+                <dt class="label">Sebab</dt>
+                <dd id="origin-cause" class="text-sm font-semibold text-slate-900" th:switch="${cash.origin.cause}">
+                    <span th:case="'CANCELLED'">Faktur yang dibayar sudah dibatalkan.</span>
+                    <span th:case="'WRITTEN_OFF'">Faktur yang dibayar sudah dihapusbukukan.</span>
+                    <span th:case="'PAID'">Faktur yang dibayar sudah lunas ketika pembayaran ini masuk.</span>
+                    <span th:case="'INSTALLMENT_CLOSED'">Cicilan yang dibayar sudah tidak menerima pembayaran.</span>
+                    <span th:case="'OVER_PAYMENT'">Jumlah pembayaran melebihi sisa tagihan faktur.</span>
+                    <span th:case="'NO_CHARGE'">Pembayaran masuk untuk tagihan VA yang tidak dikenal aplikasi ini.</span>
+                </dd>
+            </div>
+            <div th:if="${cash.origin.invoiceId != null}">
+                <dt class="label">Faktur yang Dibayar</dt>
+                <dd id="origin-invoice" class="text-sm text-slate-800">
+                    <a class="font-mono text-primary-700 hover:underline" th:href="@{/admin/invoices/{id}(id=${cash.origin.invoiceId})}" th:text="${cash.origin.invoiceNumber}"></a>
+                </dd>
+            </div>
+            <div th:if="${cash.origin.invoiceId != null}">
+                <dt class="label">Keadaan Faktur Itu Sekarang</dt>
+                <dd id="origin-invoice-state" class="text-sm text-slate-800">
+                    <span class="font-mono" th:text="${cash.origin.invoiceStatus}"></span> · sisa tagihan
+                    <span class="font-mono" th:text="${@money.amount(cash.origin.invoiceOutstanding)}"></span>
+                </dd>
+            </div>
+            <th:block th:if="${cash.origin.cancellation != null}" th:with="x=${cash.origin.cancellation}">
+                <div>
+                    <dt class="label">Dibatalkan pada</dt>
+                    <dd id="origin-cancelled-at" class="font-mono text-sm text-slate-800" th:text="${#temporals.format(x.at, 'dd MMM yyyy HH:mm')}"></dd>
+                </div>
+                <div th:if="${x.reason != null}">
+                    <dt class="label">Alasan Pembatalan</dt>
+                    <dd id="origin-cancel-reason" class="font-mono text-sm text-slate-800" th:text="${x.reason}"></dd>
+                </div>
+                <div class="sm:col-span-2" th:if="${x.replacedByNumber != null}">
+                    <dt class="label">Faktur Pengganti</dt>
+                    <dd id="origin-replacement" class="text-sm text-slate-800">
+                        <a th:if="${x.replacedById != null}" class="font-mono text-primary-700 hover:underline" th:href="@{/admin/invoices/{id}(id=${x.replacedById})}" th:text="${x.replacedByNumber}"></a>
+                        <span th:if="${x.replacedById == null}"><span class="font-mono" th:text="${x.replacedByNumber}"></span> (tidak ada di aplikasi ini)</span>
+                        <span th:if="${x.replacedById != null}"> · <span class="font-mono" th:text="${x.replacedByStatus}"></span> · sisa tagihan
+                            <span class="font-mono" th:text="${@money.amount(x.replacedByOutstanding)}"></span></span>
+                    </dd>
+                </div>
+                <div th:if="${x.note != null}">
+                    <dt class="label">Keterangan Pembatalan</dt>
+                    <dd id="origin-cancel-note" class="text-sm text-slate-800" th:text="${x.note}"></dd>
+                </div>
+                <div th:if="${x.reference != null}">
+                    <dt class="label">Nomor Keputusan</dt>
+                    <dd id="origin-cancel-reference" class="font-mono text-sm text-slate-800" th:text="${x.reference}"></dd>
+                </div>
+                <div th:if="${x.decidedBy != null}">
+                    <dt class="label">Dibatalkan oleh</dt>
+                    <dd id="origin-cancel-by" class="font-mono text-sm text-slate-800" th:text="${x.decidedBy}"></dd>
+                </div>
+                <div class="sm:col-span-2" th:if="${x.reason == null}">
+                    <dt class="label">Catatan Pembatalan</dt>
+                    <dd id="origin-cancel-raw" class="break-words font-mono text-xs text-slate-700" th:text="${x.raw}"></dd>
+                </div>
+            </th:block>
+            <div th:if="${cash.origin.chargeStatus != null}">
+                <dt class="label">Tagihan VA yang Dibayar</dt>
+                <dd id="origin-charge" class="text-sm text-slate-800">
+                    <span class="font-mono" th:text="${cash.vaNumber}"></span> · <span class="font-mono" th:text="${cash.origin.chargeStatus}"></span>
+                </dd>
+            </div>
+            <div class="sm:col-span-2">
+                <dt class="label">Catatan Sistem</dt>
+                <dd id="cash-note" class="break-words font-mono text-xs text-slate-600" th:text="${cash.note}"></dd>
+            </div>
+        </dl>
+    </div>
+
     <div id="cash-guide" th:if="${cash.held.signum() > 0}"
          class="rounded-lg border border-primary-200 bg-primary-50 px-5 py-4 text-sm text-slate-800 space-y-2">
         <div class="font-semibold text-slate-900">Yang perlu dilakukan</div>
         <p>Bank sudah menerima dana <span class="font-mono font-semibold" th:text="${@money.amount(cash.held)}"></span>
-            dari pembayaran ini, tetapi dana itu belum tercatat pada faktur mana pun. Penyebabnya tertulis di Catatan Sistem di atas.
+            dari pembayaran ini, tetapi dana itu belum tercatat pada faktur mana pun. Penyebabnya ada pada bagian Mengapa Belum Teralokasi di atas.
             Pembayaran ini tetap muncul di daftar tinjau sampai seluruh dananya dialokasikan atau dicatat sudah dikembalikan.</p>
+        <p id="no-permission-note" sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')"
+           class="rounded-md border border-[#e7c2be] bg-[#fbf1f0] px-3 py-2 text-[#a33b32]">
+            Akun ini hanya dapat melihat pembayaran ini, sehingga formulir alokasi dan pengembalian tidak tampil.
+            Kedua tindakan di bawah dilakukan pengguna yang diberi hak Kas Belum Teralokasi.
+            Admin memberikan hak itu di menu
+            <a sec:authorize="hasRole('ADMIN')" id="link-grant-right" class="font-semibold underline" th:href="@{/admin/operators}">Operator</a><span sec:authorize="!hasRole('ADMIN')">Operator</span>,
+            kolom Kas Belum Teralokasi. Hak berlaku setelah pengguna itu login ulang.</p>
         <p id="cash-guide-debtor" th:if="${cash.debtorCode == null}">Pembayaran ini belum punya debitur.
             Tetapkan debiturnya lebih dulu pada bagian Tetapkan Debitur. Setelah itu faktur debitur tersebut tampil dan dana dapat dialokasikan.</p>
         <ol class="list-decimal space-y-1 pl-5">
             <li id="cash-guide-allocate"><span class="font-semibold">Alokasikan ke faktur.</span>
                 Pilihan ini berlaku jika debitur masih punya faktur terbuka yang memang dibayar dengan dana ini.
-                Isi jumlah pada baris fakturnya, lalu klik Simpan Alokasi.
+                Isi jumlah pada baris fakturnya di bagian
+                <a sec:authorize="hasAuthority('RESOLVE_UNAPPLIED_CASH')" id="link-to-allocate" class="font-semibold text-primary-700 underline" href="#allocate-section">Alokasikan ke Faktur Debitur</a><span sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')">Alokasikan ke Faktur Debitur</span>,
+                lalu klik Simpan Alokasi.
                 Sisa tagihan faktur itu berkurang, tagihan VA faktur itu menyesuaikan, dan aplikasi penagih menerima kabar pembayarannya.</li>
             <li id="cash-guide-refund"><span class="font-semibold">Catat pengembalian dana.</span>
                 Pilihan ini berlaku jika dana sudah ditransfer kembali ke pembayar. Transfernya dilakukan di luar aplikasi ini.
-                Di sini cukup isi nomor bukti transfer dan alasannya.</li>
+                Isi nomor bukti transfer dan alasannya di bagian
+                <a sec:authorize="hasAuthority('RESOLVE_UNAPPLIED_CASH')" id="link-to-refund" class="font-semibold text-primary-700 underline" href="#refund-section">Kembalikan Dana ke Pembayar</a><span sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')">Kembalikan Dana ke Pembayar</span>.</li>
         </ol>
         <p id="cash-guide-remainder">Jika jumlah alokasi kurang dari dana yang tersimpan, sisanya tetap berada di pembayaran ini
             dan dapat dialokasikan ke faktur lain atau dicatat sudah dikembalikan.</p>
@@ -90,11 +174,6 @@
     </div>
 
     <th:block th:if="${cash.held.signum() > 0}">
-        <div id="no-permission-note" sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')"
-             class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-            Akun ini tidak berhak mengalokasikan atau mengembalikan dana. Hak tersebut diberikan admin di menu Operator.
-        </div>
-
         <th:block sec:authorize="hasAuthority('RESOLVE_UNAPPLIED_CASH')">
             <div class="card p-6 space-y-3" th:if="${cash.assignable}">
                 <div class="text-sm font-semibold text-slate-700">Tetapkan Debitur</div>
@@ -109,7 +188,7 @@
                 </form>
             </div>
 
-            <div class="card" th:if="${cash.debtorCode != null}">
+            <div id="allocate-section" class="card" th:if="${cash.debtorCode != null}">
                 <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Alokasikan ke Faktur Debitur</div>
                 <p id="payable-empty" th:if="${cash.payable.isEmpty()}" class="px-6 py-4 text-sm text-slate-500">Debitur ini tidak punya faktur yang masih terbuka.</p>
                 <form id="allocate-form" method="post" th:if="${!cash.payable.isEmpty()}"
@@ -141,7 +220,7 @@
                 </form>
             </div>
 
-            <div class="card p-6 space-y-3">
+            <div id="refund-section" class="card p-6 space-y-3">
                 <div class="text-sm font-semibold text-slate-700">Kembalikan Dana ke Pembayar</div>
                 <p class="text-sm text-slate-600">Seluruh dana yang belum dialokasikan (<span class="font-mono" th:text="${@money.amount(cash.held)}"></span>) dicatat sudah dikembalikan. Transfer pengembalian dilakukan di luar aplikasi ini.</p>
                 <form id="refund-form" class="flex flex-wrap items-end gap-3" method="post"

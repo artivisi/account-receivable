@@ -74,7 +74,17 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         openPayment(parked.reference());
         assertThat(page.locator("#cash-status")).containsText("UNAPPLIED");
         assertThat(page.locator("#cash-note")).containsText("CANCELLED");
+        // The reason is taken apart, not left as one line of system text.
+        assertThat(page.locator("#origin-cause")).hasText("Faktur yang dibayar sudah dibatalkan.");
+        assertThat(page.locator("#origin-invoice-state")).containsText("CANCELLED");
+        assertThat(page.locator("#origin-cancel-reason")).hasText("ISSUED_IN_ERROR");
+        assertThat(page.locator("#origin-cancel-note")).hasText("test");
+        assertThat(page.locator("#origin-charge")).containsText("PAID");
+        // An account without the right is told so where the actions are described, and gets no
+        // link to forms it is not shown.
         assertThat(page.locator("#no-permission-note")).isVisible();
+        assertThat(page.locator("#link-to-allocate")).hasCount(0);
+        assertThat(page.locator("#link-grant-right")).hasCount(0);
         assertThat(page.locator("#allocate-form")).hasCount(0);
         assertThat(page.locator("#refund-form")).hasCount(0);
 
@@ -84,6 +94,36 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
                 .setForm(FormData.create().set("_csrf", token).set("note", "x").set("reference", "y"))
                 .setMaxRedirects(0));
         assertThat(refused.status()).isEqualTo(403);
+    }
+
+    @Test
+    void adminWithoutTheRight_isPointedToWhereItIsGranted_andSeesTheReplacementInvoice() {
+        String n = unique();
+        String debtor = "DEB-UCR-" + n;
+        apiClient().debtor(debtor, "Debitur " + debtor, null, null, "ACTIVE");
+        apiClient().invoiceType("UCRX" + n, "Tipe UCRX" + n, true);
+        apiClient().invoiceType("UCRA" + n, "Tipe UCRA" + n, true);
+        String old = apiClient().issueSingle(debtor, "UCRX" + n, 400_000, LocalDate.now(),
+                LocalDate.now().plusDays(30)).path("id");
+        apiClient().openCharge(old);
+        var replacement = apiClient().issueSingle(debtor, "UCRA" + n, 450_000, LocalDate.now(), LocalDate.now().plusDays(30));
+        String replacementNumber = replacement.path("invoiceNumber");
+        given().port(port).contentType("application/json")
+                .body(Map.of("reason", "SUPERSEDED", "replacedBy", replacementNumber, "note", "nominal salah"))
+                .post("/api/invoices/{id}/cancel", old).then().statusCode(200);
+        String reference = "BANK-UCR-" + n;
+        apiClient().webhook(old, "PAYMENT_RECEIVED", "PAID", 400_000, reference);
+
+        loginAsAdmin();
+        openPayment(reference);
+        assertThat(page.locator("#origin-cancel-reason")).hasText("SUPERSEDED");
+        assertThat(page.locator("#origin-replacement")).containsText(replacementNumber);
+        assertThat(page.locator("#origin-replacement")).containsText("OPEN");
+        assertThat(page.locator("#origin-cancel-note")).hasText("nominal salah");
+        assertThat(page.locator("#no-permission-note")).isVisible();
+        assertThat(page.locator("#refund-form")).hasCount(0);
+        page.click("#link-grant-right");
+        page.waitForURL("**/admin/operators");
     }
 
     @Test
@@ -107,6 +147,11 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         assertThat(page.locator("#cash-guide-refund")).containsText("nomor bukti transfer");
         assertThat(page.locator("#cash-guide-final")).containsText("tidak dapat dibatalkan");
         assertThat(page.locator("#cash-guide-debtor")).hasCount(0);
+        assertThat(page.locator("#no-permission-note")).hasCount(0);
+        page.click("#link-to-refund");
+        assertThat(page.locator("#refund-section")).isInViewport();
+        page.click("#link-to-allocate");
+        assertThat(page.locator("#allocate-section")).isInViewport();
         assertThat(page.locator("#payable-row-" + parked.openInvoiceNumber())).isVisible();
 
         // More than the invoice owes is refused and nothing moves.
