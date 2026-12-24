@@ -69,6 +69,8 @@ public class CashApplicationAdminController {
         Page<CashApplication> result = reviewService.upstreamMissing(
                 PageRequest.of(Math.max(page, 0), SIZE));
         model.addAttribute("rows", result.getContent());
+        model.addAttribute("sourceApps", upstreamBookings.sourceAppOfPayments(
+                result.getContent().stream().map(CashApplication::getId).toList()));
         model.addAttribute("pageInfo", result);
         model.addAttribute("total", reviewService.countUpstreamMissing());
         return "admin/cash-application/upstream-missing";

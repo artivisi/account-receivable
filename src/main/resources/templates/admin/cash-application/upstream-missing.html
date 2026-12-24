@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Pembayaran Belum Tercatat di Aplikasi Penagih')}"></head>
+<head th:replace="~{fragments :: head('Pembayaran Belum Tercatat di Aplikasi Sumber')}"></head>
 <body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
 <div th:replace="~{fragments :: sidebar('cash-applications')}"></div>
 <main class="mx-auto max-w-7xl px-4 py-8">
     <div class="mb-6">
         <h1 id="page-title" class="text-2xl font-semibold text-slate-900">
-            Pembayaran Belum Tercatat di Aplikasi Penagih
+            Pembayaran Belum Tercatat di Aplikasi Sumber
         </h1>
         <p class="mt-1 text-sm text-slate-500">
             Pembayaran yang <strong>sudah diterima dan sudah tercatat dengan benar di aplikasi piutang ini</strong>,
-            tetapi tidak pernah tercatat di aplikasi penagih, yaitu aplikasi yang menerbitkan tagihannya.
-            Debitur sudah membayar, tetapi di aplikasi penagih masih tampak menunggak.
+            tetapi tidak pernah tercatat di aplikasi sumber, yaitu aplikasi yang mengirim tagihannya.
+            Debitur sudah membayar, tetapi di aplikasi sumber masih tampak menunggak.
         </p>
     </div>
 
@@ -21,8 +21,8 @@
     <!-- Uangnya tidak hilang, dan tidak ada yang perlu diperbaiki di buku ini — justru karena buku
          ini benar, selisihnya tidak bisa terlihat dari sini dan harus dilaporkan pemeriksaan luar. -->
     <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
-        <strong>Dana sudah diterima.</strong> Tindak lanjutnya dilakukan di aplikasi penagih. Catat
-        pembayaran tersebut di aplikasi penagih supaya debitur tidak ditagih lagi dan layanannya tidak
+        <strong>Dana sudah diterima.</strong> Tindak lanjutnya dilakukan di aplikasi sumber. Catat
+        pembayaran tersebut di aplikasi sumber supaya debitur tidak ditagih lagi dan layanannya tidak
         diblokir. Setelah itu, tandai barisnya <em>Sudah dicatat</em> pada halaman ini.
     </div>
 
@@ -33,6 +33,7 @@
                 <th class="th">Diterima</th>
                 <th class="th">Referensi Bank</th>
                 <th class="th text-right">Jumlah</th>
+                <th class="th">Aplikasi Sumber</th>
                 <th class="th">Temuan</th>
                 <th class="th">Tindakan</th>
             </tr>
@@ -42,6 +43,7 @@
                 <td class="td font-mono text-xs" th:text="${#temporals.format(row.receivedAt, 'dd MMM yyyy HH:mm')}"></td>
                 <td class="td font-mono text-xs" th:text="${row.paymentReference}"></td>
                 <td class="td text-right font-mono" th:text="${@money.rupiah(row.amount)}"></td>
+                <td class="td" th:id="'upstream-source-' + ${row.id}" th:text="${sourceApps.get(row.id)}"></td>
                 <td class="td">
                     <div class="text-xs text-slate-600" th:text="${row.upstreamMissingNote}"></div>
                     <div class="mt-1 text-xs text-slate-400"
@@ -59,8 +61,8 @@
                 </td>
             </tr>
             <tr th:if="${rows.isEmpty()}">
-                <td class="td text-slate-500" colspan="5">
-                    Semua pembayaran sudah tercatat di aplikasi penagih.
+                <td class="td text-slate-500" colspan="6">
+                    Semua pembayaran sudah tercatat di aplikasi sumber.
                 </td>
             </tr>
             </tbody>
@@ -79,10 +81,10 @@
 
     <p class="mt-6 text-xs text-slate-400">
         Baris pada halaman ini berasal dari pemeriksaan yang membandingkan pembayaran di payment gateway
-        dengan catatan aplikasi penagih. Selisih tersebut tidak terlihat dari data aplikasi piutang ini saja,
+        dengan catatan aplikasi sumber. Selisih tersebut tidak terlihat dari data aplikasi piutang ini saja,
         karena di aplikasi piutang ini fakturnya sudah LUNAS dan pembayarannya sudah dialokasikan.
         Baris yang sudah ditandai tetap disimpan agar debitur yang pembayarannya berulang kali tidak
-        tercatat di aplikasi penagih dapat dikenali.
+        tercatat di aplikasi sumber dapat dikenali.
     </p>
 </main>
 </body>

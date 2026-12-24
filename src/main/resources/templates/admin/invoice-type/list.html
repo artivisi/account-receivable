@@ -13,12 +13,13 @@
         <div class="table-wrap">
         <table id="invoice-type-table" class="data-table">
             <thead class="bg-slate-50">
-            <tr><th class="th">Kode</th><th class="th">Nama</th><th class="th">Aktif</th><th class="th"></th></tr>
+            <tr><th class="th">Kode</th><th class="th">Nama</th><th class="th">Aplikasi Sumber</th><th class="th">Aktif</th><th class="th"></th></tr>
             </thead>
             <tbody>
             <tr th:each="t : ${types}" th:id="'type-row-' + ${t.code}">
                 <td class="td font-mono" th:text="${t.code}"></td>
                 <td class="td" th:text="${t.name}"></td>
+                <td class="td" th:id="'type-source-app-' + ${t.code}" th:text="${t.sourceApp}"></td>
                 <td class="td"><span th:class="${t.active} ? 'badge-ok' : 'badge-muted'" th:text="${t.active} ? 'AKTIF' : 'NONAKTIF'"></span></td>
                 <td class="td"><a sec:authorize="hasAnyRole('ADMIN','OPERATOR')" class="text-primary-700 hover:underline" th:id="'edit-type-' + ${t.code}" th:href="@{/admin/invoice-types/{id}/edit(id=${t.id})}">Ubah</a></td>
             </tr>

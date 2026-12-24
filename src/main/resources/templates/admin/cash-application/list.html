@@ -19,10 +19,10 @@
     </div>
 
     <!-- Selisih ini tidak bisa dilihat dari tabel di bawah: semua barisnya APPLIED dan benar. Yang
-         salah ada di aplikasi penagih, jadi satu-satunya cara memunculkannya adalah spanduk ini. -->
+         salah ada di aplikasi sumber, jadi satu-satunya cara memunculkannya adalah spanduk ini. -->
     <div id="upstream-missing-banner" th:if="${upstreamMissingCount > 0}"
          class="flex items-center justify-between rounded-lg border border-[#e7c2be] bg-[#fbf1f0] px-4 py-3 text-sm text-[#a33b32]">
-        <span th:text="${upstreamMissingCount} + ' pembayaran sudah tercatat di aplikasi piutang ini, tetapi belum tercatat di aplikasi penagih (aplikasi yang menerbitkan tagihan). Di aplikasi penagih, debitur yang membayar masih tampak menunggak.'"></span>
+        <span th:text="${upstreamMissingCount} + ' pembayaran sudah tercatat di aplikasi piutang ini, tetapi belum tercatat di aplikasi sumber tagihan. Di aplikasi sumber, debitur yang membayar masih tampak menunggak.'"></span>
         <a id="btn-review-upstream-missing" class="btn-danger"
            th:href="@{/admin/cash-applications/upstream-missing}">Tinjau</a>
     </div>

@@ -21,7 +21,7 @@
          bisa menangkapnya. Karena itu operator hanya mengonfirmasi, tanpa mengetik angka. -->
     <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <strong>Catat pembayaran</strong> membukukan uang yang sudah diterima bank: sisa faktur berkurang,
-        aplikasi kas tercatat dengan referensi bank, dan aplikasi penagih menerima kabar pembayaran.
+        aplikasi kas tercatat dengan referensi bank, dan aplikasi sumber menerima kabar pembayaran.
         Debitur tidak menerima email tanda terima. Nominal, waktu, dan nomor VA diambil dari temuan,
         jadi cocokkan dulu referensinya dengan laporan bank.
     </div>
@@ -87,7 +87,7 @@
                     <div class="flex flex-col gap-2">
                         <form sec:authorize="hasAnyRole('ADMIN','OPERATOR')" th:if="${row.bookable}" method="post" class="flex items-center gap-1"
                               th:action="@{/admin/anomalies/{id}/book-payment(id=${row.id})}"
-                              onsubmit="return confirm('Catat pembayaran ini ke faktur? Sisa faktur berkurang dan aplikasi penagih diberi tahu.');">
+                              onsubmit="return confirm('Catat pembayaran ini ke faktur? Sisa faktur berkurang dan aplikasi sumber diberi tahu.');">
                             <input th:id="'input-book-note-' + ${row.id}" name="note" required maxlength="400"
                                    placeholder="Dicocokkan dengan laporan bank"
                                    class="w-44 rounded-md border border-slate-300 px-2 py-1 text-xs">

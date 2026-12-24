@@ -120,6 +120,10 @@ refused there, because the API has no CSRF protection. Clients are registered by
   exists, so none has to be deployed; disabling a client or rotating its secret ends its tokens at
   once (`ApiClientService`).
 - The client is the audit actor of its calls and the `sourceClient` of an invoice it issues.
+- **The source application of a bill is read off its type** (`invoice_type.id_source_client`, set on
+  the Tipe Faktur form), and it is an API client record, so an application exists once. The client
+  that made the call is a different fact: bills that arrive through an intermediary all carry the
+  intermediary as caller. The invoice page shows both.
 - An upstream application reports its own booking of a payment with
   `PUT /api/payments/{reference}/upstream-booking` (`UpstreamBookingService`); that closes a
   missing-upstream flag with the transaction id as evidence.

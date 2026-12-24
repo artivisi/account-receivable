@@ -18,7 +18,11 @@ public class InvoiceTypeService {
     private final InvoiceTypeRepository repository;
     private final AuditService auditService;
 
-    public InvoiceTypeService(InvoiceTypeRepository repository, AuditService auditService) {
+    private final com.artivisi.accountreceivable.repository.ApiClientRepository apiClientRepository;
+
+    public InvoiceTypeService(InvoiceTypeRepository repository, AuditService auditService,
+                              com.artivisi.accountreceivable.repository.ApiClientRepository apiClientRepository) {
+        this.apiClientRepository = apiClientRepository;
         this.repository = repository;
         this.auditService = auditService;
     }
@@ -43,6 +47,25 @@ public class InvoiceTypeService {
         t.setName(request.name());
         t.setActive(request.active());
         return t;
+    }
+
+    /** Names the registered API client that sends bills of this type; blank clears it. */
+    @Transactional
+    public void setSourceClient(String id, String apiClientId) {
+        InvoiceType t = get(id);
+        com.artivisi.accountreceivable.entity.ApiClient client = apiClientId == null || apiClientId.isBlank()
+                ? null
+                : apiClientRepository.findById(apiClientId).orElseThrow(() ->
+                        new com.artivisi.accountreceivable.exception.InvalidRequestException(
+                                "Unknown API client: " + apiClientId));
+        String before = t.getSourceClient() == null ? null : t.getSourceClient().getId();
+        if (java.util.Objects.equals(before, client == null ? null : client.getId())) {
+            return;
+        }
+        t.setSourceClient(client);
+        repository.save(t);
+        auditService.record("INVOICE_TYPE_SOURCE_APP_SET", "InvoiceType", id,
+                "code=" + t.getCode() + " sourceApp=" + (client == null ? "(none)" : client.getCode()));
     }
 
     @Transactional(readOnly = true)

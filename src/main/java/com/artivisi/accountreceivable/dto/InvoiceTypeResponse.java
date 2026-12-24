@@ -9,12 +9,18 @@ public record InvoiceTypeResponse(
         String code,
         String name,
         boolean active,
+        /** Name of the API client that sends bills of this type; null when none is set. */
+        String sourceApp,
+        String sourceClientId,
         Instant createdAt,
         Instant updatedAt
 ) {
     public static InvoiceTypeResponse from(InvoiceType t) {
         return new InvoiceTypeResponse(
                 t.getId(), t.getCode(), t.getName(),
-                t.isActive(), t.getCreatedAt(), t.getUpdatedAt());
+                t.isActive(),
+                t.getSourceClient() == null ? null : t.getSourceClient().getName(),
+                t.getSourceClient() == null ? null : t.getSourceClient().getId(),
+                t.getCreatedAt(), t.getUpdatedAt());
     }
 }

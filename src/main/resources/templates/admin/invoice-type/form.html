@@ -18,6 +18,15 @@
             <label class="label" for="type-name">Nama</label>
             <input id="type-name" class="input" name="name" th:value="${type != null} ? ${type.name} : ''" required/>
         </div>
+        <div>
+            <label class="label" for="type-source-app">Aplikasi Sumber</label>
+            <select id="type-source-app" class="input" name="sourceClientId">
+                <option value="">(tidak ditentukan)</option>
+                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${type != null and type.sourceClientId == c.id}"></option>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Aplikasi yang mengirim tagihan tipe ini. Pilihan berasal dari daftar Klien API. Pilih "(tidak ditentukan)" jika tipe ini digunakan oleh lebih dari satu aplikasi.</p>
+        </div>
         <div class="flex items-center gap-2">
             <input id="type-active" type="checkbox" name="active" value="true" th:checked="${type == null or type.active}"/>
             <label class="text-sm text-slate-700" for="type-active">Aktif</label>

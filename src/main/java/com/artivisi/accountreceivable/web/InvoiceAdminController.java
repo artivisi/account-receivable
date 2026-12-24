@@ -143,7 +143,8 @@ public class InvoiceAdminController {
     public String detail(@PathVariable String id, Model model) {
         InvoiceResponse invoice = invoiceService.get(id);
         model.addAttribute("invoice", invoice);
-        upstreamBookings.sourceOfInvoice(id).ifPresent(name -> model.addAttribute("sourceApp", name));
+        upstreamBookings.sourceAppOfInvoice(id).ifPresent(name -> model.addAttribute("sourceApp", name));
+        upstreamBookings.issuingClientOfInvoice(id).ifPresent(name -> model.addAttribute("issuingClient", name));
         List<CreditNote> creditNotes = creditNoteRepository.findByInvoiceId(id);
         BigDecimal creditNoteTotal = creditNotes.stream()
                 .map(CreditNote::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);

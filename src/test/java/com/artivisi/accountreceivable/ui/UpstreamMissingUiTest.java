@@ -18,6 +18,11 @@ import static io.restassured.RestAssured.given;
  */
 class UpstreamMissingUiTest extends PlaywrightTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    com.artivisi.accountreceivable.service.InvoiceTypeService invoiceTypeService;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.artivisi.accountreceivable.service.ApiClientService apiClientService;
+
     private String debtor;
     private String type;
 
@@ -27,6 +32,9 @@ class UpstreamMissingUiTest extends PlaywrightTestBase {
         type = "TYP" + unique();
         apiClient().debtor(debtor, "Debitur " + debtor, debtor.toLowerCase() + "@example.com", "0811", "ACTIVE");
         apiClient().invoiceType(type, "Tipe " + type, true);
+        invoiceTypeService.setSourceClient(invoiceTypeService.list().stream()
+                        .filter(t -> t.getCode().equals(type)).findFirst().orElseThrow().getId(),
+                apiClientService.create("akademik-" + unique(), "Aplikasi Akademik Uji").client().getId());
         loginAsAdmin();
     }
 
@@ -38,14 +46,16 @@ class UpstreamMissingUiTest extends PlaywrightTestBase {
         // Announced where finance already looks, because nothing here looks wrong on its own.
         page.navigate(baseUrl() + "/admin/cash-applications");
         assertThat(page.locator("#upstream-missing-banner")).isVisible();
-        assertThat(page.locator("#upstream-missing-banner")).containsText("belum tercatat di aplikasi penagih");
+        assertThat(page.locator("#upstream-missing-banner")).containsText("belum tercatat di aplikasi sumber");
         page.click("#btn-review-upstream-missing");
 
         page.waitForURL("**/upstream-missing");
-        assertThat(page.locator("#page-title")).containsText("Belum Tercatat di Aplikasi Penagih");
+        assertThat(page.locator("#page-title")).containsText("Belum Tercatat di Aplikasi Sumber");
         assertThat(page.locator("#upstream-missing-table")).containsText(reference);
         assertThat(page.locator("#upstream-missing-table")).containsText("1.250.000");
         assertThat(page.locator("#upstream-missing-table")).containsText("tidak memiliki va");
+        // The type names the application, so the row says where the payment has to be recorded.
+        assertThat(page.locator("#upstream-missing-table")).containsText("Aplikasi Akademik Uji");
 
         String rowId = page.locator("[id^='upstream-row-']").first().getAttribute("id")
                 .replace("upstream-row-", "");

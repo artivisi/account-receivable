@@ -137,7 +137,7 @@ diketik ulang. Cocokkan dulu referensinya dengan laporan bank, lalu isi catatan 
 Setelah dicatat:
 
 - aplikasi kas baru tercatat dengan referensi bank sebagai kuncinya, dan sisa faktur berkurang;
-- aplikasi penagih menerima kabar pembayaran, sehingga status debitur di sana ikut diperbarui;
+- aplikasi sumber menerima kabar pembayaran, sehingga status debitur di sana ikut diperbarui;
 - debitur **tidak** menerima email tanda terima, karena pembayarannya sudah lama terjadi;
 - temuan ditutup dengan keputusan `PAYMENT_BOOKED` beserta nama pencatatnya.
 

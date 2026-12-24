@@ -20,4 +20,12 @@ public class InvoiceType extends BaseEntity {
     private String name;
 
     private boolean active;
+
+    /**
+     * The upstream application that sends bills of this type, as a registered API client; null when
+     * the type is not tied to one. Eager: types are few and are rendered outside a transaction.
+     */
+    @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.JoinColumn(name = "id_source_client")
+    private ApiClient sourceClient;
 }

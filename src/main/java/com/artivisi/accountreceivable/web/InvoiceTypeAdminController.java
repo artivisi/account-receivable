@@ -20,7 +20,11 @@ public class InvoiceTypeAdminController {
 
     private final InvoiceTypeService service;
 
-    public InvoiceTypeAdminController(InvoiceTypeService service) {
+    private final com.artivisi.accountreceivable.service.ApiClientService apiClients;
+
+    public InvoiceTypeAdminController(InvoiceTypeService service,
+                                      com.artivisi.accountreceivable.service.ApiClientService apiClients) {
+        this.apiClients = apiClients;
         this.service = service;
     }
 
@@ -42,14 +46,16 @@ public class InvoiceTypeAdminController {
     public String newForm(Model model) {
         model.addAttribute("type", null);
         model.addAttribute("mode", "new");
+        model.addAttribute("clients", apiClients.list());
         return "admin/invoice-type/form";
     }
 
     @PostMapping
     public String create(@RequestParam String code, @RequestParam String name,
-                         @RequestParam(defaultValue = "false") boolean active, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "false") boolean active,
+                         @RequestParam(required = false) String sourceClientId, RedirectAttributes ra) {
         try {
-            service.create(new InvoiceTypeRequest(code, name, active));
+            service.setSourceClient(service.create(new InvoiceTypeRequest(code, name, active)).getId(), sourceClientId);
             ra.addFlashAttribute("msg", "Tipe faktur " + code + " berhasil dibuat");
             return "redirect:/admin/invoice-types";
         } catch (RuntimeException e) {
@@ -62,14 +68,17 @@ public class InvoiceTypeAdminController {
     public String editForm(@PathVariable String id, Model model) {
         model.addAttribute("type", InvoiceTypeResponse.from(service.get(id)));
         model.addAttribute("mode", "edit");
+        model.addAttribute("clients", apiClients.list());
         return "admin/invoice-type/form";
     }
 
     @PostMapping("/{id}")
     public String update(@PathVariable String id, @RequestParam String name,
-                         @RequestParam(defaultValue = "false") boolean active, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "false") boolean active,
+                         @RequestParam(required = false) String sourceClientId, RedirectAttributes ra) {
         service.update(id, new InvoiceTypeRequest(null, name, active));
-        ra.addFlashAttribute("msg", "Invoice type updated");
+        service.setSourceClient(id, sourceClientId);
+        ra.addFlashAttribute("msg", "Tipe faktur sudah diperbarui");
         return "redirect:/admin/invoice-types";
     }
 }
