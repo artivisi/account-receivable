@@ -89,6 +89,19 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
 - **`409 CONCURRENT_CHANGE`** on cancel / reprice / extend means nothing was written and the request
   should be repeated. `GatewayConsumerClient` repeats it; the cancellation outbox does not count it
   as an attempt, so it can never end in FAILED because of a race.
+- **A gateway payment is never refused for the state of its bill.** The bank has the money whatever
+  AR thinks of the target, and a non-2xx only makes the gateway retry and give up — the payment
+  then exists nowhere here. A target that is `CANCELLED`, `WRITTEN_OFF` or `PAID` parks the payment
+  `UNAPPLIED` with the reason, as an over-payment and an unknown charge do. Parking still mirrors
+  the charge: status from the event, amount added to `cumulativePaid` (a reversal subtracts it).
+  Only a bad signature or a malformed body is refused.
+- **Parked money leaves through a person** (`UnappliedCashService`, screen
+  `/admin/cash-applications/{id}`): allocated to open invoices of the same debtor — each gets
+  `payment.received` for its own share and its VA cancelled or repriced — or marked refunded with
+  the transfer's reference. A remainder stays held (`PARTIALLY_APPLIED`); a refund always takes all
+  of it. A payment with no charge needs its debtor, VA and bank stated first. The right is the
+  `RESOLVE_UNAPPLIED_CASH` authority, granted per user; no role implies it, ADMIN included. Nothing
+  allocates by itself.
 - **VA-number reuse / supersede.** A VA number points to at most one payable bill. If a new charge
   targets a number the gateway still holds active (`409 VA_NUMBER_BUSY`), AR treats the new bill as
   superseding the old: it cancels the charge the refusal names (`heldByConsumerReference`), then

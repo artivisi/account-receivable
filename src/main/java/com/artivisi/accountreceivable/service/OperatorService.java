@@ -80,6 +80,19 @@ public class OperatorService {
         }
     }
 
+    /**
+     * Grant or withdraw the right to allocate and refund parked payments. Takes effect at the
+     * user's next login, because a session keeps the authorities it was opened with.
+     */
+    @Transactional
+    public void setResolveUnappliedCash(String id, boolean granted) {
+        AppUser user = repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("User not found: " + id));
+        user.setResolveUnappliedCash(granted);
+        auditService.record("OPERATOR_RESOLVE_UNAPPLIED_CASH_" + (granted ? "GRANTED" : "WITHDRAWN"),
+                "AppUser", id, "username=" + user.getUsername());
+    }
+
     @Transactional
     public void setEnabled(String id, boolean enabled) {
         AppUser user = repository.findById(id)

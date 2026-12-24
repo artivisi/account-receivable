@@ -27,4 +27,10 @@ public class AppUser extends BaseEntity {
 
     /** Set on creation and admin reset; the user must set their own password at next login. */
     private boolean mustChangePassword;
+
+    /**
+     * May allocate or refund parked payments. Not implied by any role: an ADMIN grants it per user,
+     * and holds it only if granted too.
+     */
+    private boolean resolveUnappliedCash;
 }

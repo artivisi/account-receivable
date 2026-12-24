@@ -227,12 +227,22 @@ public class ContractEventService {
      * the fields that only one rail has are absent on the other rather than filled in.
      */
     public String paymentReceived(String vaNumber, String bank, CashApplication application, Invoice invoice) {
+        return paymentReceived(vaNumber, bank, application, invoice, application.getAmount());
+    }
+
+    /**
+     * The same event for the part of a payment that went to this invoice. A payment an operator
+     * splits over several invoices is announced once per invoice, each with its own share:
+     * {@code amount} is what this invoice received, never the size of the bank transfer.
+     */
+    public String paymentReceived(String vaNumber, String bank, CashApplication application, Invoice invoice,
+                                  BigDecimal amount) {
         ObjectNode p = JSON.createObjectNode();
         putInvoiceNumbers(p, invoice);
         p.put("debtorCode", invoice.getDebtor().getCode());
         putNullable(p, "vaNumber", vaNumber);
         p.put("currency", invoice.getCurrency());
-        p.put("amount", money(application.getAmount()));
+        p.put("amount", money(amount));
         p.put("cumulativePaid", money(invoice.getAmount().subtract(invoice.getOutstanding())));
         p.put("outstanding", money(invoice.getOutstanding()));
         putNullable(p, "bank", bank);
@@ -292,12 +302,18 @@ public class ContractEventService {
      * receivable's state *after* the reversal, so the consumer can overwrite rather than subtract.
      */
     public String paymentReversed(CashApplication application, Invoice invoice, String vaNumber, String bank) {
+        return paymentReversed(application, invoice, application.getAmount(), vaNumber, bank);
+    }
+
+    /** The reversal of the part of a payment that had been allocated to this invoice. */
+    public String paymentReversed(CashApplication application, Invoice invoice, BigDecimal amount,
+                                  String vaNumber, String bank) {
         ObjectNode p = JSON.createObjectNode();
         putInvoiceNumbers(p, invoice);
         p.put("debtorCode", invoice.getDebtor().getCode());
         putNullable(p, "vaNumber", vaNumber);
         p.put("currency", invoice.getCurrency());
-        p.put("amount", money(application.getAmount()));
+        p.put("amount", money(amount));
         p.put("cumulativePaid", money(invoice.getAmount().subtract(invoice.getOutstanding())));
         p.put("outstanding", money(invoice.getOutstanding()));
         putNullable(p, "bank", bank);

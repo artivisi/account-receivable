@@ -75,6 +75,13 @@ public class CollectionService {
     private static final int MAX_GENERATION_ATTEMPTS = 10;
 
     /** {@code paidAtLocal} for hubs that print the payment time as local wall-clock text. */
+    /** The statuses in which a payment still holds money nobody has allocated or returned. */
+    private static final List<CashApplicationStatus> HELD =
+            List.of(CashApplicationStatus.UNAPPLIED, CashApplicationStatus.PARTIALLY_APPLIED);
+
+    /** cash_application.note is varchar(512). */
+    private static final int NOTE_MAX = 512;
+
     private static final DateTimeFormatter PAID_AT_LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final ChargeRepository chargeRepository;
@@ -137,15 +144,18 @@ public class CollectionService {
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<CashApplicationListItem> listCashApplications(
             CashApplicationStatus status, org.springframework.data.domain.Pageable p) {
+        // UNAPPLIED is the review queue, and a payment only part allocated is still in it.
         org.springframework.data.domain.Page<CashApplication> page = (status == null)
                 ? cashApplicationRepository.findAll(p)
-                : cashApplicationRepository.findByStatus(status, p);
+                : status == CashApplicationStatus.UNAPPLIED
+                        ? cashApplicationRepository.findByStatusIn(HELD, p)
+                        : cashApplicationRepository.findByStatus(status, p);
         return page.map(CashApplicationListItem::from);
     }
 
     @Transactional(readOnly = true)
     public long countUnappliedCashApplications() {
-        return cashApplicationRepository.countByStatus(CashApplicationStatus.UNAPPLIED);
+        return cashApplicationRepository.countByStatusIn(HELD);
     }
 
     /**
@@ -260,8 +270,12 @@ public class CollectionService {
         return note;
     }
 
-    /** Bring the live charges into step with what the invoice now owes. */
-    private void carryToGateway(Invoice invoice, String cause) {
+    /**
+     * Bring the live charges into step with what the invoice now owes: cancelled when nothing is
+     * left, repriced when something is. Runs in the transaction that changed the invoice.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void carryToGateway(Invoice invoice, String cause) {
         if (!invoice.isCollectible()) {
             return;   // cancelling the invoice already enqueued its charges
         }
@@ -928,7 +942,18 @@ public class CollectionService {
                 ? charge.getInvoice().getOutstanding()
                 : charge.getInstallment().getOutstanding();
 
+        // The bank has the money whatever state the bill is in, and a refusal here does not send it
+        // back: the gateway retries, gives up, and the payment then exists nowhere in these books.
+        // So a target that no longer takes payment parks the money for a person, like an
+        // over-payment does. Asked before the amount, because "exceeds outstanding 0" on a paid
+        // bill says less than "the bill is PAID".
+        String unpayable = whyTargetTakesNoPayment(charge);
+        if (unpayable != null) {
+            mirrorParkedPayment(charge, payload);
+            return park(application, charge, charge.getCurrency(), unpayable);
+        }
         if (payload.paymentAmount().compareTo(outstanding) > 0) {
+            mirrorParkedPayment(charge, payload);
             return park(application, charge, charge.getCurrency(),
                     "over-payment: " + payload.paymentAmount() + " exceeds outstanding " + outstanding);
         }
@@ -1042,29 +1067,30 @@ public class CollectionService {
             return CashApplicationResponse.from(application);
         }
 
-        // A parked payment has no allocation: nothing was taken off a receivable, nothing was added
-        // to a charge, and upstream was never told. Only the row changes.
-        boolean allocated = !application.getLines().isEmpty();
+        // What each receivable had received from this payment. Usually one, the charge's own; an
+        // operator may have split a parked payment over several invoices of the debtor.
+        Map<String, Invoice> receivables = new LinkedHashMap<>();
+        Map<String, BigDecimal> shares = new LinkedHashMap<>();
         for (CashApplicationLine line : application.getLines()) {
+            Invoice receivable;
             if (line.getInvoice() != null) {
                 invoiceService.reverseInvoicePayment(line.getInvoice().getId(), line.getAllocatedAmount());
+                receivable = line.getInvoice();
             } else {
                 invoiceService.reverseInstallmentPayment(line.getInstallment().getId(), line.getAllocatedAmount());
+                receivable = line.getInstallment().getSchedule().getInvoice();
             }
+            receivables.put(receivable.getId(), receivable);
+            shares.merge(receivable.getId(), line.getAllocatedAmount(), BigDecimal::add);
         }
+        boolean allocated = !receivables.isEmpty();
+        CashApplicationStatus before = application.getStatus();
         application.setStatus(CashApplicationStatus.REVERSED);
-        application.setNote(allocated ? "reversed by gateway"
-                : "reversed by gateway while unapplied: " + application.getNote());
+        application.setNote(allocated && before == CashApplicationStatus.APPLIED ? "reversed by gateway"
+                : capNote("reversed by gateway while " + before + ": " + application.getNote()));
         application.setReversedAt(Instant.now(clock));
         application.setReversalReason("BANK_REVERSED");
         CashApplication saved = cashApplicationRepository.save(application);
-
-        if (!allocated) {
-            auditService.record("UNAPPLIED_PAYMENT_REVERSED", "CashApplication", saved.getId(),
-                    "amount=" + saved.getAmount() + " ref=" + payload.bankReference());
-            followGatewayAfterReversal(payload);
-            return CashApplicationResponse.from(saved);
-        }
 
         // Not every payment has a charge. One booked from a reconciliation finding carries whichever
         // charge the finding named, which may be none, and a recorded counter payment never has one.
@@ -1072,25 +1098,101 @@ public class CollectionService {
         // the money applied — the receivable overstated, and nobody told.
         Charge charge = application.getCharge();
         if (charge != null) {
+            // The gateway took the money back off this charge, allocated here or not: a parked
+            // payment was added to the mirror when it was parked.
             charge.setCumulativePaid(charge.getCumulativePaid().subtract(application.getAmount()));
         }
-        Invoice receivable = receivableOf(application, charge);
-        auditService.record("PAYMENT_REVERSED", "Invoice", receivable.getId(),
-                "amount=" + application.getAmount() + " ref=" + payload.bankReference());
-        // Tell the upstream application. It raised its applicant's status on payment.received and has
-        // no way of learning that the money went back.
-        contractEvents.paymentReversed(saved, receivable,
-                charge == null ? null : charge.getVaNumber(),
-                charge == null ? null : charge.getEscrowCode());
+
+        if (!allocated) {
+            // Nothing was taken off a receivable and upstream was never told. A refund already
+            // marked stays on the row: the payer was sent money the bank has now also taken back,
+            // which is for a person to recover and must not disappear into the status.
+            auditService.record(before == CashApplicationStatus.REFUNDED
+                            ? "REFUNDED_PAYMENT_REVERSED" : "UNAPPLIED_PAYMENT_REVERSED",
+                    "CashApplication", saved.getId(),
+                    "amount=" + saved.getAmount() + " ref=" + payload.bankReference()
+                            + (saved.getRefundedAmount() == null ? ""
+                            : " refunded=" + saved.getRefundedAmount() + " refundReference=" + saved.getRefundReference()));
+            if (before == CashApplicationStatus.REFUNDED) {
+                log.warn("Payment {} was refunded to the payer ({}) and has now been reversed by the bank",
+                        payload.bankReference(), saved.getRefundReference());
+            }
+            followGatewayAfterReversal(payload);
+            return CashApplicationResponse.from(saved);
+        }
+
+        for (Invoice receivable : receivables.values()) {
+            BigDecimal share = shares.get(receivable.getId());
+            auditService.record("PAYMENT_REVERSED", "Invoice", receivable.getId(),
+                    "amount=" + share + " ref=" + payload.bankReference());
+            // Tell the upstream application. It raised its applicant's status on payment.received
+            // and has no way of learning that the money went back.
+            contractEvents.paymentReversed(saved, receivable, share, saved.vaNumberOrNull(), saved.bankOrNull());
+        }
 
         followGatewayAfterReversal(payload);
-        if (receivable.isInstallment()) {
-            // A plan is collected on one charge priced at what the plan is worth today, and a leg
-            // that is owed again changes that figure. Same step the periodic sync would take, taken
-            // now; it also reopens the plan when the reversal left it without a live charge.
-            syncPlanCharge(receivable, "INSTALLMENT_DUE");
+        Invoice own = charge == null ? null
+                : charge.getInvoice() != null ? charge.getInvoice() : charge.getInstallment().getSchedule().getInvoice();
+        for (Invoice receivable : receivables.values()) {
+            if (receivable.isInstallment()) {
+                // A plan is collected on one charge priced at what the plan is worth today, and a
+                // leg that is owed again changes that figure. Same step the periodic sync would
+                // take, taken now; it also reopens the plan when the reversal left it without a
+                // live charge.
+                syncPlanCharge(receivable, "INSTALLMENT_DUE");
+            } else if (allocatedByOperator(saved, own, receivable)) {
+                resumeCollectionAfterReversal(receivable, payload.bankReference());
+            }
         }
         return CashApplicationResponse.from(saved);
+    }
+
+    /**
+     * Whether this receivable got its share from an operator's allocation of a parked payment and
+     * not from the payment's own charge. The charge's own receivable is brought into step by
+     * {@link #followGatewayAfterReversal}, from what the gateway reports about that charge; any
+     * other receivable has a charge of its own that the reversal event says nothing about.
+     */
+    private static boolean allocatedByOperator(CashApplication application, Invoice own, Invoice receivable) {
+        if (own != null) {
+            return !own.getId().equals(receivable.getId());
+        }
+        return application.getAssignedDebtor() != null;
+    }
+
+    /**
+     * A single-payment invoice owes again after money an operator allocated to it was reversed.
+     * Its live charge, repriced down by the allocation, is repriced back. If the allocation had
+     * settled it, its charge was cancelled and no VA collects the debt: the charge is marked
+     * superseded so {@link #reopenSupersededReceivable} reopens it when its number is free — the
+     * same queue a bill waits in when a newer one took its number, and for the same reason: opening
+     * at once could take the number from a bill that holds it now.
+     */
+    private void resumeCollectionAfterReversal(Invoice invoice, String bankReference) {
+        if (!invoice.isCollectible() || invoice.getOutstanding().signum() == 0) {
+            return;
+        }
+        List<Charge> charges = chargeRepository.findByInvoiceId(invoice.getId());
+        boolean live = charges.stream().anyMatch(c -> c.getStatus() == ChargeStatus.ACTIVE
+                || c.getStatus() == ChargeStatus.PARTIALLY_PAID);
+        if (live) {
+            carryToGateway(invoice, "PAYMENT_RECORDED");
+            return;
+        }
+        Charge last = charges.stream()
+                .filter(c -> c.getStatus() == ChargeStatus.CANCELLED && c.getSupersededAt() == null)
+                .max(java.util.Comparator.comparing(Charge::getCreatedAt)).orElse(null);
+        if (last == null) {
+            return;   // never collected by VA, or already waiting for its number
+        }
+        last.supersede(Instant.now(clock));
+        auditService.record("CHARGE_QUEUED_AFTER_REVERSAL", "Charge", last.getId(),
+                "invoice=" + invoice.getInvoiceNumber() + " vaNumber=" + last.getVaNumber()
+                        + " ref=" + bankReference + " outstanding=" + invoice.getOutstanding());
+    }
+
+    private static String capNote(String note) {
+        return note.length() > NOTE_MAX ? note.substring(0, NOTE_MAX) : note;
     }
 
     /**
@@ -1247,9 +1349,57 @@ public class CollectionService {
         application.setCharge(charge);
         application.setCurrency(currency);
         application.setStatus(CashApplicationStatus.UNAPPLIED);
-        application.setNote(note);
+        application.setNote(capNote(note));
         log.warn("Parking unapplied payment {}: {}", application.getPaymentReference(), note);
-        return CashApplicationResponse.from(cashApplicationRepository.save(application));
+        CashApplication saved = cashApplicationRepository.save(application);
+        auditService.record("PAYMENT_PARKED", "CashApplication", saved.getId(),
+                "amount=" + saved.getAmount() + " ref=" + saved.getPaymentReference() + " reason=" + saved.getNote());
+        return CashApplicationResponse.from(saved);
+    }
+
+    /**
+     * Why the charge's target takes no payment, or null when it does. CANCELLED, WRITTEN_OFF and
+     * PAID are the three states {@link InvoiceService} refuses to reduce; for a cancelled invoice the
+     * recorded cancellation (reason, replacement) is appended, because the first thing the operator
+     * resolving it needs is the bill that took its place.
+     */
+    private String whyTargetTakesNoPayment(Charge charge) {
+        Invoice receivable = charge.getInvoice() != null
+                ? charge.getInvoice()
+                : charge.getInstallment().getSchedule().getInvoice();
+        if (takesNoPayment(receivable.getPaymentStatus())) {
+            String why = "invoice " + receivable.getInvoiceNumber() + " is " + receivable.getPaymentStatus();
+            if (receivable.getPaymentStatus() == PaymentStatus.CANCELLED) {
+                why += auditService.historyOf("Invoice", receivable.getId()).stream()
+                        .filter(e -> "INVOICE_CANCELLED".equals(e.getEventType()))
+                        .findFirst().map(e -> " (" + e.getDetail() + ")").orElse("");
+            }
+            return why;
+        }
+        if (charge.getInstallment() != null && takesNoPayment(charge.getInstallment().getPaymentStatus())) {
+            return "installment " + charge.getInstallment().getSequence() + " of invoice "
+                    + receivable.getInvoiceNumber() + " is " + charge.getInstallment().getPaymentStatus();
+        }
+        return null;
+    }
+
+    private static boolean takesNoPayment(PaymentStatus status) {
+        return status == PaymentStatus.PAID || status == PaymentStatus.WRITTEN_OFF
+                || status == PaymentStatus.CANCELLED;
+    }
+
+    /**
+     * Bring the charge row into step with the gateway for a payment AR parks. The gateway received
+     * the money on this charge and reports what the charge became; that is true whether or not AR
+     * could allocate it. Left untouched, the row kept ACTIVE with nothing paid on a charge the
+     * gateway had closed — a collection that did not exist, and a cancellation the outbox would
+     * retry against a paid charge until it failed.
+     */
+    private void mirrorParkedPayment(Charge charge, GatewayWebhookPayload payload) {
+        charge.setCumulativePaid(charge.getCumulativePaid().add(payload.paymentAmount()));
+        if (charge.takesStatusFrom(payload.sequence())) {
+            charge.setStatus(chargeStatus(payload.chargeStatus()));
+        }
     }
 
     /**

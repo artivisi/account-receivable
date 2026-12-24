@@ -43,6 +43,12 @@ public class AuditService {
         return repository.findByOrderByCreatedAtDesc(Limit.of(RECENT));
     }
 
+    /** Everything recorded about one entity, newest first. */
+    @Transactional(readOnly = true)
+    public List<AuditEvent> historyOf(String entityType, String entityId) {
+        return repository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId);
+    }
+
     @Transactional(readOnly = true)
     public Page<AuditEvent> page(String q, Pageable pageable) {
         if (q == null || q.isBlank()) {

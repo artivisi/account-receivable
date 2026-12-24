@@ -5,6 +5,12 @@ import com.artivisi.accountreceivable.entity.CashApplication;
 import com.artivisi.accountreceivable.entity.CashApplicationStatus;
 import com.artivisi.accountreceivable.service.ReceivableReviewService;
 import com.artivisi.accountreceivable.service.CollectionService;
+import com.artivisi.accountreceivable.service.UnappliedCashService;
+import com.artivisi.accountreceivable.exception.InvalidRequestException;
+import java.math.BigDecimal;
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -25,11 +31,14 @@ public class CashApplicationAdminController {
 
     private final CollectionService service;
     private final ReceivableReviewService reviewService;
+    private final UnappliedCashService unappliedCash;
 
     public CashApplicationAdminController(CollectionService service,
-                                          ReceivableReviewService reviewService) {
+                                          ReceivableReviewService reviewService,
+                                          UnappliedCashService unappliedCash) {
         this.service = service;
         this.reviewService = reviewService;
+        this.unappliedCash = unappliedCash;
     }
 
     @GetMapping
@@ -73,5 +82,73 @@ public class CashApplicationAdminController {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/cash-applications/upstream-missing";
+    }
+
+    /**
+     * One payment: where its money went and, while some is held, the actions that move it. Readable
+     * by every role; the three POSTs below need the RESOLVE_UNAPPLIED_CASH authority, enforced in
+     * {@code SecurityConfig} and not here.
+     */
+    @GetMapping("/{id}")
+    public String detail(@PathVariable String id, Model model) {
+        model.addAttribute("cash", unappliedCash.detail(id));
+        return "admin/cash-application/detail";
+    }
+
+    @PostMapping("/{id}/debtor")
+    public String assignDebtor(@PathVariable String id, @RequestParam String debtorCode,
+                               @RequestParam String vaNumber, @RequestParam String bank,
+                               @RequestParam String note, Principal principal, RedirectAttributes ra) {
+        try {
+            unappliedCash.assignDebtor(id, debtorCode, vaNumber, bank, note, principal.getName());
+            ra.addFlashAttribute("msg", "Debitur " + debtorCode.trim() + " ditetapkan untuk pembayaran ini");
+        } catch (RuntimeException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/cash-applications/" + id;
+    }
+
+    /**
+     * The form posts one {@code invoiceId} and one {@code amount} per listed invoice, in the same
+     * order. A blank amount means that invoice receives nothing; anything else must be a number.
+     */
+    @PostMapping("/{id}/allocate")
+    public String allocate(@PathVariable String id, @RequestParam List<String> invoiceId,
+                           @RequestParam List<String> amount, Principal principal, RedirectAttributes ra) {
+        try {
+            if (invoiceId.size() != amount.size()) {
+                throw new InvalidRequestException("The form sent " + invoiceId.size() + " invoices and "
+                        + amount.size() + " amounts");
+            }
+            List<UnappliedCashService.Allocation> allocations = new ArrayList<>();
+            for (int i = 0; i < invoiceId.size(); i++) {
+                String typed = amount.get(i).trim();
+                if (typed.isEmpty()) {
+                    continue;
+                }
+                try {
+                    allocations.add(new UnappliedCashService.Allocation(invoiceId.get(i), new BigDecimal(typed)));
+                } catch (NumberFormatException e) {
+                    throw new InvalidRequestException("Not an amount: " + typed);
+                }
+            }
+            unappliedCash.allocate(id, allocations, principal.getName());
+            ra.addFlashAttribute("msg", "Alokasi tersimpan");
+        } catch (RuntimeException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/cash-applications/" + id;
+    }
+
+    @PostMapping("/{id}/refund")
+    public String refund(@PathVariable String id, @RequestParam String note, @RequestParam String reference,
+                         Principal principal, RedirectAttributes ra) {
+        try {
+            unappliedCash.refund(id, note, reference, principal.getName());
+            ra.addFlashAttribute("msg", "Pengembalian dana tercatat");
+        } catch (RuntimeException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/cash-applications/" + id;
     }
 }

@@ -98,8 +98,75 @@ public class CashApplication extends BaseEntity {
     @Column(name = "upstream_cleared_note")
     private String upstreamClearedNote;
 
+    /**
+     * The debtor an operator assigned to a parked payment that names no charge, with the VA and bank
+     * it came through as the gateway recorded them. All three are null when the charge names the
+     * debtor — see {@link #debtorOrNull()}.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_debtor")
+    private Debtor assignedDebtor;
+
+    @Column(name = "stated_va_number")
+    private String statedVaNumber;
+
+    @Column(name = "stated_bank")
+    private String statedBank;
+
+    /** What was returned to the payer, when, and on what record. Null until a refund is marked. */
+    @Column(name = "refunded_amount")
+    private BigDecimal refundedAmount;
+
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    @Column(name = "refund_note")
+    private String refundNote;
+
+    @Column(name = "refund_reference")
+    private String refundReference;
+
     @OneToMany(mappedBy = "cashApplication", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CashApplicationLine> lines = new ArrayList<>();
+
+    /** What has been allocated to receivables so far. */
+    public BigDecimal allocatedAmount() {
+        return lines.stream().map(CashApplicationLine::getAllocatedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Money received and neither allocated nor returned: what an operator can still allocate or
+     * refund. Zero for every status but UNAPPLIED and PARTIALLY_APPLIED.
+     */
+    public BigDecimal heldAmount() {
+        if (status != CashApplicationStatus.UNAPPLIED && status != CashApplicationStatus.PARTIALLY_APPLIED) {
+            return BigDecimal.ZERO;
+        }
+        return amount.subtract(allocatedAmount());
+    }
+
+    /**
+     * Whose money this is: the debtor of the charge it was paid on, else the one an operator
+     * assigned. Null when neither exists, which is the state that blocks allocation.
+     */
+    public Debtor debtorOrNull() {
+        if (charge != null) {
+            return charge.getInvoice() != null
+                    ? charge.getInvoice().getDebtor()
+                    : charge.getInstallment().getSchedule().getInvoice().getDebtor();
+        }
+        return assignedDebtor;
+    }
+
+    /** The VA the payment came through: the charge's, else what the operator stated. */
+    public String vaNumberOrNull() {
+        return charge != null ? charge.getVaNumber() : statedVaNumber;
+    }
+
+    /** The bank (escrow) the payment came through: the charge's, else what the operator stated. */
+    public String bankOrNull() {
+        return charge != null ? charge.getEscrowCode() : statedBank;
+    }
 
     public void addLine(CashApplicationLine line) {
         line.setCashApplication(this);

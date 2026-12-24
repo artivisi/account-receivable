@@ -24,13 +24,24 @@
     <div class="card">
         <div class="table-wrap">
         <table id="operator-table" class="data-table">
-            <thead class="bg-slate-50"><tr><th class="th">Username</th><th class="th">Nama</th><th class="th">Role</th><th class="th">Aktif</th><th class="th"></th></tr></thead>
+            <thead class="bg-slate-50"><tr><th class="th">Username</th><th class="th">Nama</th><th class="th">Role</th><th class="th">Aktif</th><th class="th">Kas Belum Teralokasi</th><th class="th"></th></tr></thead>
             <tbody>
             <tr th:each="o : ${operators}" th:id="'operator-row-' + ${o.username}">
                 <td class="td font-mono" th:text="${o.username}"></td>
                 <td class="td" th:text="${o.displayName}"></td>
                 <td class="td" th:text="${o.role}"></td>
                 <td class="td"><span th:class="${o.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${o.enabled} ? 'AKTIF' : 'NONAKTIF'"></span></td>
+                <td class="td">
+                    <form method="post" class="flex items-center gap-2"
+                          th:action="@{/admin/operators/{id}/resolve-unapplied-cash(id=${o.id})}">
+                        <input type="hidden" name="granted" th:value="${!o.resolveUnappliedCash}"/>
+                        <span th:id="'resolve-cash-state-' + ${o.username}"
+                              th:class="${o.resolveUnappliedCash} ? 'badge-ok' : 'badge-muted'"
+                              th:text="${o.resolveUnappliedCash} ? 'BOLEH' : 'TIDAK'"></span>
+                        <button th:id="'btn-toggle-resolve-cash-' + ${o.username}" class="text-primary-700 hover:underline"
+                                type="submit" th:text="${o.resolveUnappliedCash} ? 'Cabut' : 'Beri hak'">Toggle</button>
+                    </form>
+                </td>
                 <td class="td">
                     <div class="flex flex-wrap items-center gap-3">
                         <form method="post" th:action="@{/admin/operators/{id}/enabled(id=${o.id})}">

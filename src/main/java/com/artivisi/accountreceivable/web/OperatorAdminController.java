@@ -47,6 +47,16 @@ public class OperatorAdminController {
         return "redirect:/admin/operators";
     }
 
+    @PostMapping("/{id}/resolve-unapplied-cash")
+    public String setResolveUnappliedCash(@PathVariable String id, @RequestParam boolean granted,
+                                          RedirectAttributes ra) {
+        service.setResolveUnappliedCash(id, granted);
+        ra.addFlashAttribute("msg", granted
+                ? "Hak menyelesaikan kas belum teralokasi diberikan; berlaku pada login berikutnya"
+                : "Hak menyelesaikan kas belum teralokasi dicabut; berlaku pada login berikutnya");
+        return "redirect:/admin/operators";
+    }
+
     @PostMapping("/{id}/reset-password")
     public String resetPassword(@PathVariable String id, @RequestParam String password, RedirectAttributes ra) {
         try {

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments :: head('Aplikasi Kas')}"></head>
+<body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
+<div th:replace="~{fragments :: sidebar('cash-applications')}"></div>
+<main class="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <div id="flash-msg" th:if="${msg}" class="rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700" th:text="${msg}"></div>
+    <div id="flash-error" th:if="${error}" class="rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <a id="link-back" class="text-sm text-primary-700 hover:underline" th:href="@{/admin/cash-applications}">&lsaquo; Aplikasi Kas</a>
+            <h1 id="cash-reference" class="text-2xl font-semibold text-slate-900 font-mono" th:text="${cash.paymentReference}">REF</h1>
+        </div>
+        <span id="cash-status" th:switch="${cash.status.name()}">
+            <span th:case="'APPLIED'" class="badge-ok">APPLIED</span>
+            <span th:case="'UNAPPLIED'" class="badge-danger">UNAPPLIED</span>
+            <span th:case="'PARTIALLY_APPLIED'" class="badge-warn">SEBAGIAN</span>
+            <span th:case="'REFUNDED'" class="badge-muted">DIKEMBALIKAN</span>
+            <span th:case="'REVERSED'" class="badge-muted">REVERSED</span>
+        </span>
+    </div>
+
+    <div id="cash-summary" class="card grid grid-cols-2 gap-4 p-6 sm:grid-cols-4">
+        <div><div class="label">Diterima</div><div id="cash-received-at" class="font-mono text-sm text-slate-800" th:text="${#temporals.format(cash.receivedAt, 'dd MMM yyyy HH:mm')}"></div></div>
+        <div><div class="label">Jumlah</div><div id="cash-amount" class="font-mono text-sm text-slate-800" th:text="${@money.amount(cash.amount)}"></div></div>
+        <div><div class="label">Sudah Dialokasikan</div><div id="cash-allocated" class="font-mono text-sm text-slate-800" th:text="${@money.amount(cash.allocated)}"></div></div>
+        <div><div class="label">Belum Dialokasikan</div><div id="cash-held" class="font-mono text-sm font-semibold text-slate-900" th:text="${@money.amount(cash.held)}"></div></div>
+        <div><div class="label">Debitur</div>
+            <div id="cash-debtor" class="text-sm text-slate-800">
+                <span th:if="${cash.debtorCode != null}"><span class="font-mono" th:text="${cash.debtorCode}"></span> · <span th:text="${cash.debtorName}"></span></span>
+                <span th:if="${cash.debtorCode == null}" class="text-[#a33b32]">belum ditetapkan</span>
+            </div>
+        </div>
+        <div><div class="label">Nomor VA</div><div id="cash-va" class="font-mono text-sm text-slate-800" th:text="${cash.vaNumber} ?: '—'"></div></div>
+        <div><div class="label">Bank</div><div id="cash-bank" class="font-mono text-sm text-slate-800" th:text="${cash.bank} ?: '—'"></div></div>
+        <div th:if="${cash.refunded != null}"><div class="label">Dikembalikan</div><div id="cash-refunded" class="font-mono text-sm text-slate-800" th:text="${@money.amount(cash.refunded)}"></div></div>
+        <div class="col-span-2 sm:col-span-4" th:if="${cash.note != null}"><div class="label">Catatan Sistem</div><div id="cash-note" class="text-sm text-slate-800" th:text="${cash.note}"></div></div>
+        <div class="col-span-2 sm:col-span-4" th:if="${cash.refunded != null}">
+            <div class="label">Pengembalian Dana</div>
+            <div id="cash-refund" class="text-sm text-slate-800">
+                <span th:text="${#temporals.format(cash.refundedAt, 'dd MMM yyyy HH:mm')}"></span> ·
+                bukti <span class="font-mono" th:text="${cash.refundReference}"></span> ·
+                <span th:text="${cash.refundNote}"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" th:if="${!cash.lines.isEmpty()}">
+        <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Alokasi</div>
+        <div class="table-wrap">
+            <table id="cash-line-table" class="data-table">
+                <thead class="bg-slate-50"><tr><th class="th">Faktur</th><th class="th text-right">Jumlah</th></tr></thead>
+                <tbody>
+                <tr th:each="l, st : ${cash.lines}" th:id="'cash-line-' + ${st.index}">
+                    <td class="td"><a class="font-mono text-primary-700 hover:underline" th:href="@{/admin/invoices/{id}(id=${l.invoiceId})}" th:text="${l.label}"></a></td>
+                    <td class="td text-right font-mono" th:text="${@money.amount(l.amount)}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <th:block th:if="${cash.held.signum() > 0}">
+        <div id="no-permission-note" sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')"
+             class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            Akun ini tidak berhak mengalokasikan atau mengembalikan dana. Hak tersebut diberikan admin di menu Operator.
+        </div>
+
+        <th:block sec:authorize="hasAuthority('RESOLVE_UNAPPLIED_CASH')">
+            <div class="card p-6 space-y-3" th:if="${cash.assignable}">
+                <div class="text-sm font-semibold text-slate-700">Tetapkan Debitur</div>
+                <p class="text-sm text-slate-600">Pembayaran ini masuk tanpa tagihan VA yang dikenal. Isi debitur, nomor VA, dan bank sesuai catatan pembayaran di payment gateway.</p>
+                <form id="assign-debtor-form" class="flex flex-wrap items-end gap-3" method="post"
+                      th:action="@{/admin/cash-applications/{id}/debtor(id=${cash.id})}">
+                    <div><label class="label" for="assign-debtor-code">Kode debitur</label><input id="assign-debtor-code" class="input font-mono" name="debtorCode" required/></div>
+                    <div><label class="label" for="assign-va-number">Nomor VA</label><input id="assign-va-number" class="input font-mono" name="vaNumber" pattern="[0-9]+" required/></div>
+                    <div><label class="label" for="assign-bank">Bank</label><input id="assign-bank" class="input font-mono" name="bank" required/></div>
+                    <div class="grow"><label class="label" for="assign-note">Dasar penetapan</label><input id="assign-note" class="input" name="note" maxlength="255" required/></div>
+                    <button id="btn-assign-debtor" class="btn-primary" type="submit">Tetapkan</button>
+                </form>
+            </div>
+
+            <div class="card" th:if="${cash.debtorCode != null}">
+                <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Alokasikan ke Faktur Debitur</div>
+                <p id="payable-empty" th:if="${cash.payable.isEmpty()}" class="px-6 py-4 text-sm text-slate-500">Debitur ini tidak punya faktur yang masih terbuka.</p>
+                <form id="allocate-form" method="post" th:if="${!cash.payable.isEmpty()}"
+                      th:action="@{/admin/cash-applications/{id}/allocate(id=${cash.id})}">
+                    <div class="table-wrap">
+                        <table id="payable-table" class="data-table">
+                            <thead class="bg-slate-50">
+                            <tr><th class="th">Faktur</th><th class="th">Tipe</th><th class="th">Jatuh Tempo</th><th class="th text-right">Sisa Tagihan</th><th class="th text-right">Jumlah Alokasi</th></tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="p : ${cash.payable}" th:id="'payable-row-' + ${p.invoiceNumber}">
+                                <td class="td"><a class="font-mono text-primary-700 hover:underline" th:href="@{/admin/invoices/{id}(id=${p.invoiceId})}" th:text="${p.invoiceNumber}"></a>
+                                    <span th:if="${p.installment}" class="badge-info">CICILAN</span></td>
+                                <td class="td" th:text="${p.typeName}"></td>
+                                <td class="td font-mono" th:text="${p.dueDate}"></td>
+                                <td class="td text-right font-mono" th:text="${@money.amount(p.outstanding)}"></td>
+                                <td class="td text-right">
+                                    <input type="hidden" name="invoiceId" th:value="${p.invoiceId}"/>
+                                    <input th:id="'allocate-amount-' + ${p.invoiceNumber}" class="input w-40 text-right font-mono" name="amount" inputmode="decimal" placeholder="kosong = tidak dialokasikan"/>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-3">
+                        <span class="text-sm text-slate-600">Jumlah diisi angka tanpa pemisah ribuan. Faktur cicilan menerima alokasi mulai dari cicilan paling awal yang belum lunas. Dana yang tidak dialokasikan tetap tersimpan di pembayaran ini.</span>
+                        <button id="btn-allocate" class="btn-primary" type="submit">Simpan Alokasi</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card p-6 space-y-3">
+                <div class="text-sm font-semibold text-slate-700">Kembalikan Dana ke Pembayar</div>
+                <p class="text-sm text-slate-600">Seluruh dana yang belum dialokasikan (<span class="font-mono" th:text="${@money.amount(cash.held)}"></span>) dicatat sudah dikembalikan. Transfer pengembalian dilakukan di luar aplikasi ini.</p>
+                <form id="refund-form" class="flex flex-wrap items-end gap-3" method="post"
+                      th:action="@{/admin/cash-applications/{id}/refund(id=${cash.id})}">
+                    <div><label class="label" for="refund-reference">Nomor bukti transfer</label><input id="refund-reference" class="input font-mono" name="reference" maxlength="128" required/></div>
+                    <div class="grow"><label class="label" for="refund-note">Alasan pengembalian</label><input id="refund-note" class="input" name="note" maxlength="255" required/></div>
+                    <button id="btn-refund" class="btn-danger" type="submit">Catat Pengembalian</button>
+                </form>
+            </div>
+        </th:block>
+    </th:block>
+
+    <div class="card">
+        <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Riwayat</div>
+        <div class="table-wrap">
+            <table id="cash-history-table" class="data-table">
+                <thead class="bg-slate-50"><tr><th class="th">Waktu</th><th class="th">Pelaku</th><th class="th">Kejadian</th><th class="th">Rincian</th></tr></thead>
+                <tbody>
+                <tr th:each="h, st : ${cash.history}" th:id="'cash-history-' + ${st.index}">
+                    <td class="td font-mono" th:text="${#temporals.format(h.at, 'dd MMM yyyy HH:mm')}"></td>
+                    <td class="td" th:text="${h.actor}"></td>
+                    <td class="td font-mono" th:text="${h.eventType}"></td>
+                    <td class="td" th:text="${h.detail}"></td>
+                </tr>
+                <tr th:if="${cash.history.isEmpty()}"><td id="cash-history-empty" class="td text-slate-400" colspan="4">Belum ada riwayat.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

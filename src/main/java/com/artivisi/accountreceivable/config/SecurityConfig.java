@@ -24,6 +24,12 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
+    /**
+     * Allocating or refunding a parked payment. An authority of its own, granted per user
+     * ({@code app_user.resolve_unapplied_cash}): no role carries it, ADMIN included.
+     */
+    public static final String RESOLVE_UNAPPLIED_CASH = "RESOLVE_UNAPPLIED_CASH";
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -34,7 +40,9 @@ public class SecurityConfig {
         return username -> repository.findByUsername(username)
                 .map(u -> User.withUsername(u.getUsername())
                         .password(u.getPasswordHash())
-                        .roles(u.getRole().name())
+                        .authorities(u.isResolveUnappliedCash()
+                                ? new String[]{"ROLE_" + u.getRole().name(), RESOLVE_UNAPPLIED_CASH}
+                                : new String[]{"ROLE_" + u.getRole().name()})
                         .disabled(!u.isEnabled())
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user: " + username));
@@ -48,6 +56,9 @@ public class SecurityConfig {
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/login", "/error").permitAll()
                         .requestMatchers("/api/**", "/webhooks/**", "/actuator/**").permitAll()
                         .requestMatchers("/admin/operators/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/admin/cash-applications/*/debtor",
+                                "/admin/cash-applications/*/allocate", "/admin/cash-applications/*/refund")
+                                .hasAuthority(RESOLVE_UNAPPLIED_CASH)
                         .requestMatchers(HttpMethod.GET, "/admin/*/new", "/admin/*/*/edit", "/admin/bulk-uploads/**")
                                 .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/admin", "/admin/**").hasAnyRole("ADMIN", "OPERATOR", "VIEWER")

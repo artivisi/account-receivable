@@ -32,6 +32,10 @@ public interface CashApplicationRepository extends JpaRepository<CashApplication
 
     long countByStatus(CashApplicationStatus status);
 
+    Page<CashApplication> findByStatusIn(List<CashApplicationStatus> statuses, Pageable p);
+
+    long countByStatusIn(List<CashApplicationStatus> statuses);
+
     /** Payments an external check found missing upstream and nobody has cleared yet. */
     @Query("select c from CashApplication c where c.upstreamMissingAt is not null"
             + " and c.upstreamClearedAt is null order by c.upstreamMissingAt desc")

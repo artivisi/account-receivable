@@ -14,7 +14,7 @@
 
     <div id="unapplied-banner" th:if="${unappliedCount > 0}"
          class="flex items-center justify-between rounded-lg border border-[#e7c2be] bg-[#fbf1f0] px-4 py-3 text-sm text-[#a33b32]">
-        <span th:text="${unappliedCount} + ' pembayaran belum teralokasi (UNAPPLIED).'"></span>
+        <span th:text="${unappliedCount} + ' pembayaran masih menyimpan dana yang belum dialokasikan.'"></span>
         <a id="btn-review-unapplied" class="btn-danger" th:href="@{/admin/cash-applications(status='UNAPPLIED')}">Tinjau</a>
     </div>
 
@@ -43,7 +43,9 @@
                 </thead>
                 <tbody>
                 <tr th:each="a : ${cashApplications}" th:id="'cash-application-row-' + ${a.paymentReference}">
-                    <td class="td font-mono" th:text="${a.paymentReference}"></td>
+                    <td class="td font-mono"><a class="text-primary-700 hover:underline"
+                        th:id="'cash-application-link-' + ${a.paymentReference}"
+                        th:href="@{/admin/cash-applications/{id}(id=${a.id})}" th:text="${a.paymentReference}"></a></td>
                     <td class="td font-mono" th:text="${#temporals.format(a.receivedAt, 'dd MMM yyyy HH:mm')}"></td>
                     <td class="td" th:text="${a.debtorName} ?: '—'"></td>
                     <td class="td text-right font-mono" th:text="${@money.amount(a.amount)}"></td>
@@ -60,6 +62,7 @@
                         <span th:if="${a.status.name() == 'APPLIED'}" class="badge-ok">APPLIED</span>
                         <span th:if="${a.status.name() == 'UNAPPLIED'}" class="badge-danger">UNAPPLIED</span>
                         <span th:if="${a.status.name() == 'PARTIALLY_APPLIED'}" class="badge-warn">SEBAGIAN</span>
+                        <span th:if="${a.status.name() == 'REFUNDED'}" class="badge-muted">DIKEMBALIKAN</span>
                         <span th:if="${a.status.name() == 'REVERSED'}" class="badge-muted">REVERSED</span>
                     </td>
                 </tr>

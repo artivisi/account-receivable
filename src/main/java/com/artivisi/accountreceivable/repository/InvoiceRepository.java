@@ -33,6 +33,17 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String> {
 
     List<Invoice> findByDebtorCodeOrderByIssueDateAsc(String debtorCode);
 
+    /** What a debtor still owes and can be paid: the targets a parked payment may be allocated to. */
+    @Query("""
+            select i from Invoice i
+             where i.debtor.id = :debtorId
+               and i.paymentStatus in (com.artivisi.accountreceivable.entity.PaymentStatus.OPEN,
+                                       com.artivisi.accountreceivable.entity.PaymentStatus.PARTIALLY_PAID)
+               and i.outstanding > 0
+             order by i.dueDate asc, i.invoiceNumber asc
+            """)
+    List<Invoice> findPayableByDebtorId(@Param("debtorId") String debtorId);
+
     /**
      * Credit sales issued in an inclusive date window, for the dashboard's DSO denominator. Null when
      * the window holds no invoice — SQL's sum over no rows — which the caller reads as the empty-sum
