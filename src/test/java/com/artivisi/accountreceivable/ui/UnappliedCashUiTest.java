@@ -102,6 +102,11 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         login(username, "rahasia-" + username);
         openPayment(parked.reference());
         assertThat(page.locator("#cash-debtor")).containsText(parked.debtor());
+        // The page says what the options are and that saving is final.
+        assertThat(page.locator("#cash-guide-allocate")).containsText("Simpan Alokasi");
+        assertThat(page.locator("#cash-guide-refund")).containsText("nomor bukti transfer");
+        assertThat(page.locator("#cash-guide-final")).containsText("tidak dapat dibatalkan");
+        assertThat(page.locator("#cash-guide-debtor")).hasCount(0);
         assertThat(page.locator("#payable-row-" + parked.openInvoiceNumber())).isVisible();
 
         // More than the invoice owes is refused and nothing moves.
@@ -124,6 +129,8 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         assertThat(page.locator("#cash-status")).containsText("APPLIED");
         assertThat(page.locator("#cash-refund")).containsText("TRF-" + parked.reference());
         assertThat(page.locator("#refund-form")).hasCount(0);
+        assertThat(page.locator("#cash-guide")).hasCount(0);
+        assertThat(page.locator("#cash-done")).isVisible();
         assertThat(page.locator("#cash-history-table")).containsText("UNAPPLIED_CASH_REFUNDED");
         assertThat(page.locator("#cash-history-table")).containsText(username);
     }

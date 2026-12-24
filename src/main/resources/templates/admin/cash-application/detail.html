@@ -47,6 +47,33 @@
         </div>
     </div>
 
+    <div id="cash-guide" th:if="${cash.held.signum() > 0}"
+         class="rounded-lg border border-primary-200 bg-primary-50 px-5 py-4 text-sm text-slate-800 space-y-2">
+        <div class="font-semibold text-slate-900">Yang perlu dilakukan</div>
+        <p>Bank sudah menerima dana <span class="font-mono font-semibold" th:text="${@money.amount(cash.held)}"></span>
+            dari pembayaran ini, tetapi dana itu belum tercatat pada faktur mana pun. Penyebabnya tertulis di Catatan Sistem di atas.
+            Pembayaran ini tetap muncul di daftar tinjau sampai seluruh dananya dialokasikan atau dicatat sudah dikembalikan.</p>
+        <p id="cash-guide-debtor" th:if="${cash.debtorCode == null}">Pembayaran ini belum punya debitur.
+            Tetapkan debiturnya lebih dulu pada bagian Tetapkan Debitur. Setelah itu faktur debitur tersebut tampil dan dana dapat dialokasikan.</p>
+        <ol class="list-decimal space-y-1 pl-5">
+            <li id="cash-guide-allocate"><span class="font-semibold">Alokasikan ke faktur.</span>
+                Pilihan ini berlaku jika debitur masih punya faktur terbuka yang memang dibayar dengan dana ini.
+                Isi jumlah pada baris fakturnya, lalu klik Simpan Alokasi.
+                Sisa tagihan faktur itu berkurang, tagihan VA faktur itu menyesuaikan, dan aplikasi penagih menerima kabar pembayarannya.</li>
+            <li id="cash-guide-refund"><span class="font-semibold">Catat pengembalian dana.</span>
+                Pilihan ini berlaku jika dana sudah ditransfer kembali ke pembayar. Transfernya dilakukan di luar aplikasi ini.
+                Di sini cukup isi nomor bukti transfer dan alasannya.</li>
+        </ol>
+        <p id="cash-guide-remainder">Jika jumlah alokasi kurang dari dana yang tersimpan, sisanya tetap berada di pembayaran ini
+            dan dapat dialokasikan ke faktur lain atau dicatat sudah dikembalikan.</p>
+        <p id="cash-guide-final" class="font-semibold">Alokasi dan pencatatan pengembalian tidak dapat dibatalkan dari layar ini.
+            Periksa nomor faktur dan jumlahnya sebelum menyimpan.</p>
+    </div>
+    <div id="cash-done" th:if="${cash.held.signum() == 0}"
+         class="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600">
+        Tidak ada dana yang perlu ditindaklanjuti pada pembayaran ini.
+    </div>
+
     <div class="card" th:if="${!cash.lines.isEmpty()}">
         <div class="border-b border-slate-100 px-6 py-3 text-sm font-semibold text-slate-700">Alokasi</div>
         <div class="table-wrap">
@@ -101,14 +128,14 @@
                                 <td class="td text-right font-mono" th:text="${@money.amount(p.outstanding)}"></td>
                                 <td class="td text-right">
                                     <input type="hidden" name="invoiceId" th:value="${p.invoiceId}"/>
-                                    <input th:id="'allocate-amount-' + ${p.invoiceNumber}" class="input w-40 text-right font-mono" name="amount" inputmode="decimal" placeholder="kosong = tidak dialokasikan"/>
+                                    <input th:id="'allocate-amount-' + ${p.invoiceNumber}" class="input w-40 text-right font-mono" name="amount" inputmode="decimal" placeholder="jumlah"/>
                                 </td>
                             </tr>
                             </tbody>
                         </table>
                     </div>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-3">
-                        <span class="text-sm text-slate-600">Jumlah diisi angka tanpa pemisah ribuan. Faktur cicilan menerima alokasi mulai dari cicilan paling awal yang belum lunas. Dana yang tidak dialokasikan tetap tersimpan di pembayaran ini.</span>
+                        <span class="text-sm text-slate-600">Jumlah diisi angka tanpa pemisah ribuan. Baris yang jumlahnya dikosongkan tidak menerima alokasi. Faktur cicilan menerima alokasi mulai dari cicilan paling awal yang belum lunas. Dana yang tidak dialokasikan tetap tersimpan di pembayaran ini.</span>
                         <button id="btn-allocate" class="btn-primary" type="submit">Simpan Alokasi</button>
                     </div>
                 </form>
