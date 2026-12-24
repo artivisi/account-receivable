@@ -21,6 +21,8 @@ import com.artivisi.accountreceivable.repository.InvoiceRepository;
 import com.artivisi.accountreceivable.repository.InvoiceTypeRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.artivisi.accountreceivable.config.ApiClientAuthentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,7 @@ public class InvoiceService {
     private static final BigDecimal MONEY_ZERO = BigDecimal.ZERO.setScale(2);
 
     private final InvoiceRepository invoiceRepository;
+    private final com.artivisi.accountreceivable.repository.ApiClientRepository apiClientRepository;
     private final InstallmentRepository installmentRepository;
     private final DebtorRepository debtorRepository;
     private final InvoiceTypeRepository invoiceTypeRepository;
@@ -59,7 +62,10 @@ public class InvoiceService {
                           AuditService auditService,
                           ArInvoiceProperties invoiceProperties,
                           InvoiceNumberStrategy invoiceNumberStrategy,
-                          com.artivisi.accountreceivable.contract.ContractEventService contractEvents, Clock clock) {
+                          com.artivisi.accountreceivable.contract.ContractEventService contractEvents,
+                          com.artivisi.accountreceivable.repository.ApiClientRepository apiClientRepository,
+                          Clock clock) {
+        this.apiClientRepository = apiClientRepository;
         this.invoiceRepository = invoiceRepository;
         this.installmentRepository = installmentRepository;
         this.debtorRepository = debtorRepository;
@@ -86,6 +92,9 @@ public class InvoiceService {
         }
 
         Invoice invoice = new Invoice();
+        if (SecurityContextHolder.getContext().getAuthentication() instanceof ApiClientAuthentication api) {
+            invoice.setSourceClient(apiClientRepository.getReferenceById(api.clientDbId()));
+        }
         BigDecimal amount = BigDecimal.ZERO;
         int lineNo = 1;
         for (IssueInvoiceRequest.LineRequest lr : request.lines()) {

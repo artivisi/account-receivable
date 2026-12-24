@@ -45,6 +45,11 @@ public class Invoice extends BaseEntity {
     @JoinColumn(name = "id_invoice_type")
     private InvoiceType invoiceType;
 
+    /** The application that issued this over the API; null when it came any other way. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_api_client")
+    private ApiClient sourceClient;
+
     private LocalDate issueDate;
 
     private LocalDate dueDate;

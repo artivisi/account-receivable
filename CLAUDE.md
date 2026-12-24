@@ -110,6 +110,23 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
   `INSTALLMENT` semantics (one charge, many payments) and does not reuse numbers, so the path is inert.
 - `consumerReference` on the gateway `Charge` carries this app's invoice/installment id for matching.
 
+## API clients
+
+`/api/**` takes a Bearer token of a registered client and nothing else; a logged-in admin session is
+refused there, because the API has no CSRF protection. Clients are registered by an ADMIN at
+`/admin/api-clients` and exchange id + secret at `POST /oauth2/token` (client credentials grant).
+
+- Tokens are opaque and stored as SHA-256, the secret as BCrypt and shown once. No signing key
+  exists, so none has to be deployed; disabling a client or rotating its secret ends its tokens at
+  once (`ApiClientService`).
+- The client is the audit actor of its calls and the `sourceClient` of an invoice it issues.
+- An upstream application reports its own booking of a payment with
+  `PUT /api/payments/{reference}/upstream-booking` (`UpstreamBookingService`); that closes a
+  missing-upstream flag with the transaction id as evidence.
+- `/actuator/**` and `/oauth2/token` are open in the application. A deployment keeps `/actuator` off
+  its public site at the reverse proxy.
+- Developer-facing description: `docs/API-CLIENT-INTEGRATION.md`.
+
 ## Settled without money: credit notes
 
 A scholarship, a discount and a mispriced bill all end with the payer owing less, and none of them is

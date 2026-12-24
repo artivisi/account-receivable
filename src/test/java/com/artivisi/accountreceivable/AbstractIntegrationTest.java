@@ -257,6 +257,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("ar.security.secret-key",
                 () -> Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("ar.api.token-ttl-seconds", () -> "86400");
         registry.add("ar.admin.username", () -> "admin");
         registry.add("ar.admin.password", () -> "admin-secret");
         registry.add("ar.invoice.number-prefix", () -> "INV");
@@ -294,9 +295,39 @@ public abstract class AbstractIntegrationTest {
         registry.add("ar.contract.poll-interval-ms", () -> "3600000");
     }
 
+    /** Sent on a request that must reach {@code /api} without a token. Never leaves the test JVM. */
+    public static final String ANONYMOUS = "X-Test-Anonymous";
+
+    /** Token of the suite's own API client; one per JVM, since every context shares the database. */
+    private static volatile String apiToken;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.artivisi.accountreceivable.service.ApiClientService apiClientService;
+
+    /** The suite's token, for a request built outside RestAssured's global filter. */
+    protected static String apiToken() {
+        return apiToken;
+    }
+
     @BeforeEach
     void configureRestAssured() {
         RestAssured.port = port;
+        if (apiToken == null) {
+            var credentials = apiClientService.create(
+                    "test-suite-" + java.util.UUID.randomUUID().toString().substring(0, 8), "Test Suite");
+            apiToken = apiClientService.issueToken(credentials.client().getClientId(), credentials.secret())
+                    .orElseThrow().token();
+            // Every /api call in the suite is made as this client unless it says otherwise.
+            RestAssured.replaceFiltersWith((io.restassured.filter.Filter) (request, response, context) -> {
+                String path = java.net.URI.create(request.getURI()).getPath();
+                if (request.getHeaders().hasHeaderWithName(ANONYMOUS)) {
+                    request.removeHeader(ANONYMOUS);
+                } else if (path.startsWith("/api") && !request.getHeaders().hasHeaderWithName("Authorization")) {
+                    request.header("Authorization", "Bearer " + apiToken);
+                }
+                return context.next(request, response);
+            });
+        }
         // Clear VA-occupancy state so charge stubs don't leak the one-active-VA invariant across tests.
         STUB_ACTIVE_VA.clear();
         STUB_CHARGE_VA.clear();

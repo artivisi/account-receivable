@@ -1,7 +1,7 @@
 # Admin UI (Thymeleaf + HTMX + Tailwind)
 
 Server-rendered admin UI under `/admin/**`, protected by Spring Security form login.
-API (`/api/**`) and the gateway webhook stay open here (API auth is the separate OAuth2 phase).
+API (`/api/**`) takes a registered client's Bearer token (see `API-CLIENT-INTEGRATION.md`); the gateway webhook is HMAC-verified.
 
 Layout: a dark navy **sidebar rail** (`fragments :: sidebar(active)`) + light content area. Pages
 set `md:pl-60` on `<body>` so content clears the fixed rail. Palette is navy (`#28527a` primary /
@@ -57,7 +57,7 @@ rule: address elements by stable `id`** (e.g. `#invoice-form`, `#debtor-row-DBT-
 CSS-class or positional-xpath locators. Every template carries ids for this reason; keep them stable
 when editing markup. Row ids are data-derived (`th:id="'debtor-row-' + ${d.code}"`).
 
-Preconditions are set up through the open `/api/**` endpoints via `support/ApiClient` rather than by
+Preconditions are set up through the `/api/**` endpoints via `support/ApiClient` (as the suite's own API client) rather than by
 clicking through the UI.
 
 ## User manual + screenshots

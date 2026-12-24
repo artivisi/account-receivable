@@ -22,7 +22,13 @@ class SecurityWiringTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void jsonApiStaysOpen() {
+    void jsonApiRefusesARequestWithoutAToken() {
+        given().header(ANONYMOUS, "1").when().get("/api/debtors").then().statusCode(401)
+                .header("WWW-Authenticate", containsString("Bearer"));
+    }
+
+    @Test
+    void jsonApiAcceptsARegisteredClient() {
         given().when().get("/api/debtors").then().statusCode(200);
     }
 

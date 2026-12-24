@@ -54,6 +54,7 @@ public class InvoiceAdminController {
     private final com.artivisi.accountreceivable.service.ReceivableAnomalyService anomalyService;
     private final CreditNoteRepository creditNoteRepository;
     private final AuditEventRepository auditEventRepository;
+    private final com.artivisi.accountreceivable.service.UpstreamBookingService upstreamBookings;
     private final Clock clock;
 
     public InvoiceAdminController(InvoiceService invoiceService, CollectionService collectionService,
@@ -61,7 +62,10 @@ public class InvoiceAdminController {
                                  ReceivableReviewService reviewService,
                                  com.artivisi.accountreceivable.service.ReceivableAnomalyService anomalyService,
                                  CreditNoteRepository creditNoteRepository,
-                                 AuditEventRepository auditEventRepository, Clock clock) {
+                                 AuditEventRepository auditEventRepository,
+                                 com.artivisi.accountreceivable.service.UpstreamBookingService upstreamBookings,
+                                 Clock clock) {
+        this.upstreamBookings = upstreamBookings;
         this.invoiceService = invoiceService;
         this.collectionService = collectionService;
         this.invoiceTypeService = invoiceTypeService;
@@ -139,6 +143,7 @@ public class InvoiceAdminController {
     public String detail(@PathVariable String id, Model model) {
         InvoiceResponse invoice = invoiceService.get(id);
         model.addAttribute("invoice", invoice);
+        upstreamBookings.sourceOfInvoice(id).ifPresent(name -> model.addAttribute("sourceApp", name));
         List<CreditNote> creditNotes = creditNoteRepository.findByInvoiceId(id);
         BigDecimal creditNoteTotal = creditNotes.stream()
                 .map(CreditNote::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);

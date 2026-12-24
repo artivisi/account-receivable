@@ -29,6 +29,9 @@ ar:
   security:
     # Base64-encoded 32-byte (AES-256) key. Required; app fails to start if absent or wrong length.
     secret-key: ${AR_SECRET_KEY}
+  api:
+    # Lifetime of an access token issued at /oauth2/token to an API client. Required, at least 60.
+    token-ttl-seconds: ${AR_API_TOKEN_TTL_SECONDS}
   admin:
     # Bootstrap admin for the admin UI. Required; created on first start if absent.
     username: ${AR_ADMIN_USERNAME}

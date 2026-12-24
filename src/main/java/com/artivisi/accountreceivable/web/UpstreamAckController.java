@@ -4,6 +4,8 @@ import com.artivisi.accountreceivable.service.ReceivableReviewService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,8 +22,12 @@ public class UpstreamAckController {
 
     private final ReceivableReviewService service;
 
-    public UpstreamAckController(ReceivableReviewService service) {
+    private final com.artivisi.accountreceivable.service.UpstreamBookingService bookings;
+
+    public UpstreamAckController(ReceivableReviewService service,
+                                 com.artivisi.accountreceivable.service.UpstreamBookingService bookings) {
         this.service = service;
+        this.bookings = bookings;
     }
 
     /** Idempotent per reference, so a daily check can re-report an unresolved divergence safely. */
@@ -29,6 +35,21 @@ public class UpstreamAckController {
     public ResponseEntity<Void> flagMissing(@PathVariable String reference,
                                             @RequestParam String note) {
         service.flagUpstreamMissing(reference, note);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Body of {@link #recordBooking}. */
+    public record BookingRequest(String transactionId) {
+    }
+
+    /**
+     * The calling application states that it booked this payment, and under which of its own
+     * transactions. Idempotent for the same client and transaction id; 409 for a different one.
+     */
+    @PutMapping("/api/payments/{reference}/upstream-booking")
+    public ResponseEntity<Void> recordBooking(@PathVariable String reference,
+                                              @RequestBody BookingRequest request) {
+        bookings.recordBooking(reference, request.transactionId());
         return ResponseEntity.noContent().build();
     }
 }

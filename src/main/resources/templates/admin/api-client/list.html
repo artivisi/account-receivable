@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Klien API')}"></head>
+<body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
+<div th:replace="~{fragments :: sidebar('api-clients')}"></div>
+<main class="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div>
+        <h1 id="page-title" class="text-2xl font-semibold text-slate-900">Klien API</h1>
+        <p class="mt-1 text-sm text-slate-500">
+            Aplikasi yang diizinkan mengakses API. Setiap aplikasi menukar Client ID dan Client Secret
+            dengan <em>access token</em> di <span class="font-mono">POST /oauth2/token</span>.
+        </p>
+    </div>
+    <div id="flash-msg" th:if="${msg}" class="rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700" th:text="${msg}"></div>
+    <div id="flash-error" th:if="${error}" class="rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
+
+    <div id="issued-credentials" th:if="${issued}" class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div class="font-semibold">Client Secret untuk <span id="issued-code" class="font-mono" th:text="${issued.client.code}"></span></div>
+        <p class="mt-1">Salin Client Secret sekarang. Setelah halaman ini ditutup, Client Secret tidak dapat ditampilkan lagi dan hanya dapat diganti.</p>
+        <dl class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[8rem_1fr]">
+            <dt class="label">Client ID</dt><dd id="issued-client-id" class="font-mono break-all" th:text="${issued.client.clientId}"></dd>
+            <dt class="label">Client Secret</dt><dd id="issued-secret" class="font-mono break-all" th:text="${issued.secret}"></dd>
+        </dl>
+    </div>
+
+    <form id="api-client-form" class="card flex flex-wrap items-end gap-3 p-6" th:action="@{/admin/api-clients}" method="post">
+        <div><label class="label" for="api-client-code">Kode</label><input id="api-client-code" class="input font-mono" name="code" required pattern="[a-z0-9][a-z0-9-]{1,48}[a-z0-9]" placeholder="huruf kecil, angka, tanda hubung"/></div>
+        <div class="grow"><label class="label" for="api-client-name">Nama Aplikasi</label><input id="api-client-name" class="input w-full" name="name" required maxlength="150"/></div>
+        <button id="btn-create-api-client" class="btn-primary" type="submit">Daftarkan</button>
+    </form>
+
+    <div class="card">
+        <div class="table-wrap">
+        <table id="api-client-table" class="data-table">
+            <thead class="bg-slate-50"><tr><th class="th">Kode</th><th class="th">Nama Aplikasi</th><th class="th">Client ID</th><th class="th">Status</th><th class="th">Client Secret Diganti</th><th class="th"></th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${clients}" th:id="'api-client-row-' + ${c.code}">
+                <td class="td font-mono" th:text="${c.code}"></td>
+                <td class="td" th:text="${c.name}"></td>
+                <td class="td font-mono text-xs" th:text="${c.clientId}"></td>
+                <td class="td"><span th:id="'api-client-state-' + ${c.code}" th:class="${c.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${c.enabled} ? 'AKTIF' : 'NONAKTIF'"></span></td>
+                <td class="td font-mono text-xs" th:text="${#temporals.format(c.secretRotatedAt, 'dd MMM yyyy HH:mm')}"></td>
+                <td class="td">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <form method="post" th:action="@{/admin/api-clients/{id}/enabled(id=${c.id})}">
+                            <input type="hidden" name="enabled" th:value="${!c.enabled}"/>
+                            <button th:id="'btn-toggle-api-client-' + ${c.code}" class="text-primary-700 hover:underline" type="submit"
+                                    th:text="${c.enabled} ? 'Nonaktifkan' : 'Aktifkan'">Toggle</button>
+                        </form>
+                        <form method="post" th:action="@{/admin/api-clients/{id}/rotate-secret(id=${c.id})}"
+                              onsubmit="return confirm('Client Secret lama langsung tidak berlaku. Lanjutkan?')">
+                            <button th:id="'btn-rotate-api-client-' + ${c.code}" class="text-primary-700 hover:underline" type="submit">Ganti Client Secret</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            <tr th:if="${clients.isEmpty()}"><td class="td text-slate-500" colspan="6">Belum ada aplikasi yang didaftarkan.</td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

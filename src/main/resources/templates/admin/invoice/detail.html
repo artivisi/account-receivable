@@ -25,6 +25,7 @@
             <div id="invoice-summary" class="card grid grid-cols-2 gap-4 p-6 sm:grid-cols-4">
                 <div><div class="label">Debitur</div><div id="invoice-debtor" class="font-mono text-sm text-slate-800" th:text="${invoice.debtorCode}"></div></div>
                 <div><div class="label">Tipe</div><div id="invoice-type" class="font-mono text-sm text-slate-800" th:text="${invoice.invoiceTypeCode}"></div></div>
+                <div th:if="${sourceApp != null}"><div class="label">Aplikasi Sumber</div><div id="invoice-source-app" class="text-sm text-slate-800" th:text="${sourceApp}"></div></div>
                 <div><div class="label">Tanggal Terbit</div><div id="invoice-issue-date" class="font-mono text-sm text-slate-800" th:text="${invoice.issueDate}"></div></div>
                 <div><div class="label">Jatuh Tempo</div><div id="invoice-due-date" class="font-mono text-sm text-slate-800" th:text="${invoice.dueDate}"></div></div>
                 <div><div class="label">Nilai</div><div id="invoice-amount" class="font-mono text-sm text-slate-800" th:text="${@money.amount(invoice.amount)}"></div></div>

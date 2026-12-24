@@ -12,9 +12,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Form-login security for the admin UI. {@code /admin/**} requires authentication; the JSON API and
- * gateway webhook stay open here (API auth is the separate OAuth2 phase; the webhook is
- * HMAC-verified). CSRF protects admin forms but is disabled for the API/webhook endpoints.
+ * Form-login security for the admin UI, token security for the JSON API. {@code /admin/**} needs a
+ * logged-in user. {@code /api/**} needs a Bearer token of a registered API client ({@link ApiTokenFilter};
+ * tokens come from {@code POST /oauth2/token}, client credentials grant) and never accepts a browser
+ * session. The gateway webhook is HMAC-verified in its controller. CSRF protects admin forms and is
+ * off for the API, the webhook and the token endpoint.
+ *
+ * <p>{@code /actuator/**} is open here and exposes health only; a deployment keeps it off the public
+ * site at its reverse proxy.
  *
  * <p>VIEWER is enforced here, by HTTP method, and not by hiding buttons: every change in the admin
  * UI is a POST, so a VIEWER gets the GET pages and nothing else. The new/edit form pages are GETs
@@ -49,13 +54,18 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(org.springframework.security.config.annotation.web.builders.HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(org.springframework.security.config.annotation.web.builders.HttpSecurity http,
+                                                   com.artivisi.accountreceivable.service.ApiClientService apiClients)
             throws Exception {
         http
+                // Not a bean: as one it would also be registered as a servlet filter and run twice.
+                .addFilterBefore(new ApiTokenFilter(apiClients),
+                        org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/login", "/error").permitAll()
-                        .requestMatchers("/api/**", "/webhooks/**", "/actuator/**").permitAll()
-                        .requestMatchers("/admin/operators/**").hasRole("ADMIN")
+                        .requestMatchers("/webhooks/**", "/actuator/**", "/oauth2/token").permitAll()
+                        .requestMatchers("/api", "/api/**").hasAuthority(ApiClientAuthentication.AUTHORITY)
+                        .requestMatchers("/admin/operators/**", "/admin/api-clients/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/admin/cash-applications/*/debtor",
                                 "/admin/cash-applications/*/allocate", "/admin/cash-applications/*/refund")
                                 .hasAuthority(RESOLVE_UNAPPLIED_CASH)
@@ -64,7 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/admin", "/admin/**").hasAnyRole("ADMIN", "OPERATOR", "VIEWER")
                         .requestMatchers("/admin", "/admin/**").hasAnyRole("ADMIN", "OPERATOR")
                         .anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/webhooks/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/webhooks/**", "/oauth2/token"))
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/admin", true).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll());
         return http.build();

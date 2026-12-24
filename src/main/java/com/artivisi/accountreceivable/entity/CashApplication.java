@@ -99,6 +99,20 @@ public class CashApplication extends BaseEntity {
     private String upstreamClearedNote;
 
     /**
+     * The upstream application's own record of this payment, as that application reported it over
+     * the API. All three are set together or not at all.
+     */
+    @Column(name = "upstream_booked_at")
+    private Instant upstreamBookedAt;
+
+    @Column(name = "upstream_transaction_id")
+    private String upstreamTransactionId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_upstream_client")
+    private ApiClient upstreamClient;
+
+    /**
      * The debtor an operator assigned to a parked payment that names no charge, with the VA and bank
      * it came through as the gateway recorded them. All three are null when the charge names the
      * debtor — see {@link #debtorOrNull()}.

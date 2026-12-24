@@ -32,10 +32,13 @@ public class CashApplicationAdminController {
     private final CollectionService service;
     private final ReceivableReviewService reviewService;
     private final UnappliedCashService unappliedCash;
+    private final com.artivisi.accountreceivable.service.UpstreamBookingService upstreamBookings;
 
     public CashApplicationAdminController(CollectionService service,
                                           ReceivableReviewService reviewService,
-                                          UnappliedCashService unappliedCash) {
+                                          UnappliedCashService unappliedCash,
+                                          com.artivisi.accountreceivable.service.UpstreamBookingService upstreamBookings) {
+        this.upstreamBookings = upstreamBookings;
         this.service = service;
         this.reviewService = reviewService;
         this.unappliedCash = unappliedCash;
@@ -92,6 +95,7 @@ public class CashApplicationAdminController {
     @GetMapping("/{id}")
     public String detail(@PathVariable String id, Model model) {
         model.addAttribute("cash", unappliedCash.detail(id));
+        upstreamBookings.bookingOf(id).ifPresent(b -> model.addAttribute("upstreamBooking", b));
         return "admin/cash-application/detail";
     }
 
