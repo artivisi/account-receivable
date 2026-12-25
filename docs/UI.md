@@ -59,7 +59,8 @@ status, last rotation, and **Ganti Client Secret**. Every `/admin` page answers 
 
 A user with an email address on record (`app_user.email`, set on the Operator screen) asks for a
 link at `/forgot-password` and sets a new password at `/reset-password?token=…`
-(`PasswordResetService`). The link is mailed over SMTP (`spring.mail.*` from `AR_MAIL_*`), starts with
+(`PasswordResetService`). The link is mailed over SMTP (`spring.mail.*` from `AR_MAIL_*`; `AR_MAIL_AUTH=false` for a relay that
+admits the server by IP address, and then no username or password may be set), starts with
 `ar.password-reset.base-url`, lives `ar.password-reset.token-ttl-minutes`, works once and is replaced
 by a newer request; only its SHA-256 is stored. The form answers the same for an unknown address. A
 mail the server refuses is shown to the requester and logged; nothing is queued. The mail health

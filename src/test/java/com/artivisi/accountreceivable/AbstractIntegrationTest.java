@@ -270,6 +270,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.mail.port", () -> MAIL.getSmtp().getPort());
         registry.add("spring.mail.username", () -> "ar-mail");
         registry.add("spring.mail.password", () -> "mail-secret");
+        registry.add("spring.mail.properties.mail.smtp.auth", () -> "true");
+        registry.add("spring.mail.properties.mail.smtp.localhost", () -> "ar.example.test");
         registry.add("spring.mail.properties.mail.smtp.starttls.enable", () -> "false");
         registry.add("spring.mail.properties.mail.smtp.starttls.required", () -> "false");
         registry.add("ar.password-reset.base-url", () -> RESET_BASE_URL);
