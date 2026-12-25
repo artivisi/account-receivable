@@ -49,6 +49,12 @@ if absent. Additional users are managed under `/admin/operators` (ADMIN only). A
 every admin page and is refused every POST, the new/edit form pages and bulk upload, in
 `SecurityConfig`; the templates also hide those actions so a VIEWER is not offered them.
 
+## Developer accounts
+
+Role `DEVELOPER`, created on the Operator screen with a Klien API chosen. After login the account
+lands on `/developer` (`DeveloperController`, template `developer.html`, no sidebar): client code, id,
+status, last rotation, and **Ganti Client Secret**. Every `/admin` page answers 403 for it.
+
 ## Password reset
 
 A user with an email address on record (`app_user.email`, set on the Operator screen) asks for a

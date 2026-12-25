@@ -1,10 +1,12 @@
 package com.artivisi.accountreceivable.service;
 
+import com.artivisi.accountreceivable.entity.ApiClient;
 import com.artivisi.accountreceivable.entity.AppUser;
 import com.artivisi.accountreceivable.entity.UserRole;
 import com.artivisi.accountreceivable.exception.DuplicateException;
 import com.artivisi.accountreceivable.exception.InvalidRequestException;
 import com.artivisi.accountreceivable.exception.NotFoundException;
+import com.artivisi.accountreceivable.repository.ApiClientRepository;
 import com.artivisi.accountreceivable.repository.AppUserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,9 +23,11 @@ public class OperatorService {
     private final AppUserRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final ApiClientRepository apiClients;
 
     public OperatorService(AppUserRepository repository, PasswordEncoder passwordEncoder,
-                           AuditService auditService) {
+                           AuditService auditService, ApiClientRepository apiClients) {
+        this.apiClients = apiClients;
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
@@ -36,6 +40,37 @@ public class OperatorService {
 
     @Transactional
     public AppUser create(String username, String displayName, UserRole role, String email, String password) {
+        if (role == UserRole.DEVELOPER) {
+            throw new InvalidRequestException("Pengguna DEVELOPER wajib memiliki Klien API");
+        }
+        return newUser(username, displayName, role, email, null, password);
+    }
+
+    /** A DEVELOPER, bound to the API client of the application that person maintains. */
+    @Transactional
+    public AppUser createDeveloper(String username, String displayName, String email, String apiClientId,
+                                   String password) {
+        if (apiClientId == null || apiClientId.isBlank()) {
+            throw new InvalidRequestException("Pengguna DEVELOPER wajib memiliki Klien API");
+        }
+        ApiClient client = apiClients.findById(apiClientId)
+                .orElseThrow(() -> new NotFoundException("API client not found: " + apiClientId));
+        return newUser(username, displayName, UserRole.DEVELOPER, email, client, password);
+    }
+
+    /** The API client of a DEVELOPER, read from the database on every call. */
+    @Transactional(readOnly = true)
+    public ApiClient clientOfDeveloper(String username) {
+        AppUser user = repository.findByUsername(username)
+                .orElseThrow(() -> new NotFoundException("User not found: " + username));
+        if (user.getRole() != UserRole.DEVELOPER || user.getApiClient() == null) {
+            throw new IllegalStateException("User " + username + " is not a DEVELOPER with an API client");
+        }
+        return user.getApiClient();
+    }
+
+    private AppUser newUser(String username, String displayName, UserRole role, String email, ApiClient client,
+                            String password) {
         if (repository.existsByUsername(username)) {
             throw new DuplicateException("Username sudah digunakan: " + username);
         }
@@ -49,12 +84,14 @@ public class OperatorService {
         user.setUsername(username);
         user.setDisplayName(displayName);
         user.setRole(role);
+        user.setApiClient(client);
         user.setEmail(address);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setEnabled(true);
         user.setMustChangePassword(true);
         AppUser saved = repository.save(user);
-        auditService.record("OPERATOR_CREATED", "AppUser", saved.getId(), "username=" + username);
+        auditService.record("OPERATOR_CREATED", "AppUser", saved.getId(), "username=" + username + " role=" + role
+                + (client == null ? "" : " client=" + client.getCode()));
         return saved;
     }
 

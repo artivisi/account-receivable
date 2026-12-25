@@ -1,6 +1,7 @@
 package com.artivisi.accountreceivable.web;
 
 import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.service.ApiClientService;
 import com.artivisi.accountreceivable.service.OperatorService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,24 +17,35 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class OperatorAdminController {
 
     private final OperatorService service;
+    private final ApiClientService apiClients;
 
-    public OperatorAdminController(OperatorService service) {
+    public OperatorAdminController(OperatorService service, ApiClientService apiClients) {
         this.service = service;
+        this.apiClients = apiClients;
     }
 
     @GetMapping
     public String list(Model model) {
         model.addAttribute("operators", service.list());
         model.addAttribute("roles", UserRole.values());
+        model.addAttribute("clients", apiClients.list());
         return "admin/operator/list";
     }
 
     @PostMapping
     public String create(@RequestParam String username, @RequestParam String displayName,
                          @RequestParam UserRole role, @RequestParam String email,
+                         @RequestParam(required = false) String apiClientId,
                          @RequestParam String password, RedirectAttributes ra) {
         try {
-            service.create(username, displayName, role, email, password);
+            if (role == UserRole.DEVELOPER) {
+                service.createDeveloper(username, displayName, email, apiClientId, password);
+            } else if (apiClientId != null && !apiClientId.isBlank()) {
+                throw new com.artivisi.accountreceivable.exception.InvalidRequestException(
+                        "Klien API hanya untuk role DEVELOPER");
+            } else {
+                service.create(username, displayName, role, email, password);
+            }
             ra.addFlashAttribute("msg", "Operator " + username + " berhasil dibuat");
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", e.getMessage());

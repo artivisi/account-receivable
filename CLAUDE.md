@@ -112,7 +112,10 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
 
 ## Admin UI users
 
-`app_user`, form login, roles ADMIN / OPERATOR / VIEWER. A user with an email address resets a
+`app_user`, form login, roles ADMIN / OPERATOR / VIEWER / DEVELOPER. A DEVELOPER is bound to one API
+client (`app_user.id_api_client`, required for that role and refused for the others), opens
+`/developer` only, and may replace that client's secret; the client is read off the logged-in user,
+never from the request. `/` sends each role to its start page. A user with an email address resets a
 forgotten password through a mailed link (`PasswordResetService`, `/forgot-password`); the address is
 optional in the table and required on the create form. This is the only mail AR sends itself, over
 SMTP — debtor notifications stay with the deployment's hub. Do not turn the mail health indicator

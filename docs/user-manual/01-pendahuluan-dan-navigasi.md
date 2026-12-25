@@ -32,6 +32,7 @@ oleh ADMIN di menu Operator.
 | `ADMIN` | seluruh menu, termasuk **Operators** (manajemen pengguna) |
 | `OPERATOR` | seluruh menu operasional kecuali manajemen pengguna |
 | `VIEWER` | baca saja: seluruh halaman dapat dibuka, tetapi tidak ada tombol aksi, formulir baru/ubah, atau unggah massal |
+| `DEVELOPER` | hanya halaman **Kredensial API** milik satu Klien API: melihat Client ID dan mengganti Client Secret |
 
 ## Navigasi
 

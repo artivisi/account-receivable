@@ -32,11 +32,21 @@ Isi formulir di bagian atas:
 |-------|------------|
 | Username | nama pengguna unik untuk login |
 | Nama Tampilan | nama tampilan |
-| Role | `ADMIN`, `OPERATOR`, atau `VIEWER` (baca saja) |
+| Role | `ADMIN`, `OPERATOR`, `VIEWER` (baca saja), atau `DEVELOPER` |
+| Klien API | hanya untuk role `DEVELOPER`: aplikasi yang kredensialnya dikelola pengguna ini |
 | Email | alamat tujuan tautan lupa kata sandi; satu alamat untuk satu pengguna |
 | Kata Sandi | kata sandi awal, minimal 12 karakter; wajib diganti saat login pertama |
 
 Klik **Buat**. Pengguna baru muncul di tabel.
+
+### Akun developer
+
+Akun dengan role `DEVELOPER` untuk developer aplikasi sumber. Setelah login, akun ini hanya membuka
+halaman **Kredensial API**: Client ID, status, waktu penggantian terakhir, dan tombol **Ganti Client
+Secret** untuk Klien API yang dipilih saat akun dibuat. Menu lain tidak dapat dibuka.
+
+Client Secret baru tampil satu kali setelah diganti. Client Secret lama dan semua *access token* yang
+sudah terbit langsung tidak berlaku.
 
 ### Mengubah email
 

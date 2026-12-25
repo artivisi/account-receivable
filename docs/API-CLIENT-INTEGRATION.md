@@ -8,8 +8,11 @@ Every path under `/api` requires an access token. A request without one gets `40
 An AR administrator registers the application in **Klien API** (`/admin/api-clients`) and hands over:
 
 - `client_id`
-- `client_secret` — shown once at registration. If it is lost, the administrator replaces it; the
-  old secret and every token issued under it stop working at that moment.
+- `client_secret` — shown once at registration. If it is lost, it is replaced; the old secret and
+  every token issued under it stop working at that moment. The administrator can replace it, and so
+  can the application's own developer: an account with the DEVELOPER role is bound to one client,
+  logs in to the same site, and lands on a page (`/developer`) that shows the client id and replaces
+  the secret.
 
 One registration per application. Do not share credentials between applications: AR records every
 call under the client that made it.

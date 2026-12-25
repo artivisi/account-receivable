@@ -31,6 +31,11 @@ public class AppUser extends BaseEntity {
 
     private boolean enabled;
 
+    /** The one API client a DEVELOPER manages. Null for every other role. */
+    @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.JoinColumn(name = "id_api_client")
+    private ApiClient apiClient;
+
     /** Set on creation and admin reset; the user must set their own password at next login. */
     private boolean mustChangePassword;
 

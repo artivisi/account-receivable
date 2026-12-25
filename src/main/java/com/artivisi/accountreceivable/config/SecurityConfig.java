@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers("/webhooks/**", "/actuator/**", "/oauth2/token").permitAll()
                         .requestMatchers("/api", "/api/**").hasAuthority(ApiClientAuthentication.AUTHORITY)
                         .requestMatchers("/admin/operators/**", "/admin/api-clients/**").hasRole("ADMIN")
+                        // A DEVELOPER is in none of the /admin rules below, so it reads no admin page.
+                        .requestMatchers("/developer", "/developer/**").hasRole("DEVELOPER")
                         .requestMatchers(HttpMethod.POST, "/admin/cash-applications/*/debtor",
                                 "/admin/cash-applications/*/allocate", "/admin/cash-applications/*/refund")
                                 .hasAuthority(RESOLVE_UNAPPLIED_CASH)
@@ -77,7 +79,8 @@ public class SecurityConfig {
                         .requestMatchers("/admin", "/admin/**").hasAnyRole("ADMIN", "OPERATOR")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/webhooks/**", "/oauth2/token"))
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/admin", true).permitAll())
+                // Always to "/", which sends each role to its own start page (HomeController).
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll());
         return http.build();
     }

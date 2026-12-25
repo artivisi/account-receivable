@@ -39,6 +39,6 @@ public class ChangePasswordController {
             model.addAttribute("error", e.getMessage());
             return "change-password";
         }
-        return "redirect:/admin";
+        return "redirect:/";
     }
 }

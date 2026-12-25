@@ -17,6 +17,13 @@
                 <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
             </select>
         </div>
+        <div>
+            <label class="label" for="operator-api-client">Klien API (role DEVELOPER)</label>
+            <select id="operator-api-client" class="input" name="apiClientId">
+                <option value="">—</option>
+                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.name}"></option>
+            </select>
+        </div>
         <div><label class="label" for="operator-email">Email</label><input id="operator-email" class="input" type="email" name="email" required/></div>
         <div><label class="label" for="operator-password">Kata Sandi</label><input id="operator-password" class="input" type="password" name="password" required/></div>
         <button id="btn-create-operator" class="btn-primary" type="submit">Buat</button>
@@ -38,7 +45,10 @@
                                 type="submit">Simpan</button>
                     </form>
                 </td>
-                <td class="td" th:text="${o.role}"></td>
+                <td class="td">
+                    <span th:text="${o.role}"></span>
+                    <div th:if="${o.apiClient}" th:id="'operator-client-' + ${o.username}" class="text-xs text-slate-500" th:text="${o.apiClient.name}"></div>
+                </td>
                 <td class="td"><span th:class="${o.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${o.enabled} ? 'AKTIF' : 'NONAKTIF'"></span></td>
                 <td class="td">
                     <form method="post" class="flex items-center gap-2"
