@@ -46,6 +46,12 @@ public abstract class AbstractIntegrationTest {
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"));
 
+    /** In-process SMTP server; password-reset mail lands here. */
+    protected static final com.icegreen.greenmail.util.GreenMail MAIL =
+            new com.icegreen.greenmail.util.GreenMail(com.icegreen.greenmail.util.ServerSetup.SMTP.dynamicPort());
+    /** What the mailed link starts with; a test swaps it for the random-port address. */
+    protected static final String RESET_BASE_URL = "https://ar.example.test";
+
     static final HttpServer GATEWAY_STUB;
     private static final AtomicLong CHARGE_SEQ = new AtomicLong();
 
@@ -119,6 +125,8 @@ public abstract class AbstractIntegrationTest {
 
     static {
         POSTGRES.start();
+        MAIL.start();
+        MAIL.setUser("ar@example.test", "ar-mail", "mail-secret");
         GATEWAY_STUB = newServer();
         GATEWAY_STUB.createContext("/api/charges", exchange -> {
             String body = readBody(exchange.getRequestBody());
@@ -258,6 +266,15 @@ public abstract class AbstractIntegrationTest {
         registry.add("ar.security.secret-key",
                 () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("ar.api.token-ttl-seconds", () -> "86400");
+        registry.add("spring.mail.host", () -> "127.0.0.1");
+        registry.add("spring.mail.port", () -> MAIL.getSmtp().getPort());
+        registry.add("spring.mail.username", () -> "ar-mail");
+        registry.add("spring.mail.password", () -> "mail-secret");
+        registry.add("spring.mail.properties.mail.smtp.starttls.enable", () -> "false");
+        registry.add("spring.mail.properties.mail.smtp.starttls.required", () -> "false");
+        registry.add("ar.password-reset.base-url", () -> RESET_BASE_URL);
+        registry.add("ar.password-reset.mail-from", () -> "ar@example.test");
+        registry.add("ar.password-reset.token-ttl-minutes", () -> "30");
         registry.add("ar.admin.username", () -> "admin");
         registry.add("ar.admin.password", () -> "admin-secret");
         registry.add("ar.invoice.number-prefix", () -> "INV");

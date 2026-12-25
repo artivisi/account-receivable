@@ -2,8 +2,7 @@
 
 ## Masuk (login)
 
-Aplikasi AR memakai form login Spring Security. Buka `/login`, isi **username** dan **password**,
-lalu klik **Sign in**.
+Buka `/login`, isi **Username** dan **Kata Sandi**, lalu klik **Masuk**.
 
 ![Halaman login](screenshots/01-login.png)
 
@@ -11,8 +10,20 @@ Pengguna admin awal dibuat otomatis saat aplikasi pertama kali dijalankan, dari 
 `ar.admin.username` / `ar.admin.password`. Pengguna tambahan dikelola di menu
 [Operators](07-audit-operator.md) (khusus peran ADMIN).
 
-Jika kredensial salah, muncul pesan "Invalid username or password." Setelah logout, tampil
-pemberitahuan "You have been signed out."
+Jika username atau kata sandi salah, muncul pesan "Username atau kata sandi salah." Setelah logout,
+tampil pemberitahuan "Sesi sudah diakhiri."
+
+### Lupa kata sandi
+
+1. Klik **Lupa kata sandi?** di halaman login.
+2. Isi alamat email yang terdaftar pada akun, lalu klik **Kirim Tautan**.
+3. Buka tautan pada email yang diterima, isi kata sandi baru (minimal 12 karakter) dua kali, lalu
+   klik **Simpan Kata Sandi**.
+4. Masuk dengan kata sandi baru.
+
+Tautan hanya dapat digunakan satu kali dan kedaluwarsa setelah waktu yang tertulis pada email.
+Permintaan kedua dalam satu menit tidak mengirim email baru. Akun tanpa alamat email diatur ulang
+oleh ADMIN di menu Operator.
 
 ## Peran pengguna
 

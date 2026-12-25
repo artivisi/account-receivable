@@ -16,7 +16,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * logged-in user. {@code /api/**} needs a Bearer token of a registered API client ({@link ApiTokenFilter};
  * tokens come from {@code POST /oauth2/token}, client credentials grant) and never accepts a browser
  * session. The gateway webhook is HMAC-verified in its controller. CSRF protects admin forms and is
- * off for the API, the webhook and the token endpoint.
+ * off for the API, the webhook and the token endpoint. The password-reset pages are open: whoever
+ * holds a mailed link is the user, and has no session yet.
  *
  * <p>{@code /actuator/**} is open here and exposes health only; a deployment keeps it off the public
  * site at its reverse proxy.
@@ -63,6 +64,7 @@ public class SecurityConfig {
                         org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/login", "/error").permitAll()
+                        .requestMatchers("/forgot-password", "/reset-password").permitAll()
                         .requestMatchers("/webhooks/**", "/actuator/**", "/oauth2/token").permitAll()
                         .requestMatchers("/api", "/api/**").hasAuthority(ApiClientAuthentication.AUTHORITY)
                         .requestMatchers("/admin/operators/**", "/admin/api-clients/**").hasRole("ADMIN")

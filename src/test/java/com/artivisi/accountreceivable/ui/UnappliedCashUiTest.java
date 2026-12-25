@@ -55,7 +55,8 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
 
     private String createOperator() {
         String username = "kas" + unique();
-        operatorService.create(username, "Operator " + username, UserRole.OPERATOR, "rahasia-" + username);
+        operatorService.create(username, "Operator " + username, UserRole.OPERATOR, username + "@example.test",
+                "rahasia-" + username);
         return username;
     }
 

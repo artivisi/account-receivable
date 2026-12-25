@@ -20,6 +20,12 @@ public class AppUser extends BaseEntity {
 
     private String displayName;
 
+    /**
+     * Where a password-reset link is mailed; lower case, unique. Null for a user who resets through
+     * an ADMIN only.
+     */
+    private String email;
+
     @Enumerated(EnumType.STRING)
     private UserRole role;
 

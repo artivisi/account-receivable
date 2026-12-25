@@ -18,6 +18,22 @@ spring:
       ddl-auto: none
   flyway:
     enabled: true
+  mail:
+    # SMTP account for password-reset mail. All required; missing values fail startup.
+    host: ${AR_MAIL_HOST}
+    port: ${AR_MAIL_PORT}
+    username: ${AR_MAIL_USERNAME}
+    password: ${AR_MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      # true for a submission port that upgrades with STARTTLS (587); the connection is refused if
+      # the server does not offer it. Required.
+      mail.smtp.starttls.enable: ${AR_MAIL_STARTTLS}
+      mail.smtp.starttls.required: ${AR_MAIL_STARTTLS}
+      # Jakarta Mail waits forever unless told otherwise, and the request thread waits with it.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   kafka:
     producer:
       # Notification hub broker. Required; producer only (no @KafkaListener in AR).
@@ -32,6 +48,14 @@ ar:
   api:
     # Lifetime of an access token issued at /oauth2/token to an API client. Required, at least 60.
     token-ttl-seconds: ${AR_API_TOKEN_TTL_SECONDS}
+  password-reset:
+    # Self-service password reset for admin UI users. All required.
+    # Public base URL of this application, without a trailing slash; the mailed link starts with it.
+    # Never taken from the request, whose Host header the requester controls.
+    base-url: ${AR_PASSWORD_RESET_BASE_URL}
+    mail-from: ${AR_PASSWORD_RESET_MAIL_FROM}
+    # Lifetime of a mailed link, in minutes. At least 5.
+    token-ttl-minutes: ${AR_PASSWORD_RESET_TOKEN_TTL_MINUTES}
   admin:
     # Bootstrap admin for the admin UI. Required; created on first start if absent.
     username: ${AR_ADMIN_USERNAME}
@@ -107,3 +131,7 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    mail:
+      # A deploy gates on health. An SMTP outage must cost password-reset mail, not the application.
+      enabled: false

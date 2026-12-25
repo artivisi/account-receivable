@@ -30,9 +30,10 @@ public class OperatorAdminController {
 
     @PostMapping
     public String create(@RequestParam String username, @RequestParam String displayName,
-                         @RequestParam UserRole role, @RequestParam String password, RedirectAttributes ra) {
+                         @RequestParam UserRole role, @RequestParam String email,
+                         @RequestParam String password, RedirectAttributes ra) {
         try {
-            service.create(username, displayName, role, password);
+            service.create(username, displayName, role, email, password);
             ra.addFlashAttribute("msg", "Operator " + username + " berhasil dibuat");
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -43,7 +44,7 @@ public class OperatorAdminController {
     @PostMapping("/{id}/enabled")
     public String setEnabled(@PathVariable String id, @RequestParam boolean enabled, RedirectAttributes ra) {
         service.setEnabled(id, enabled);
-        ra.addFlashAttribute("msg", "Operator updated");
+        ra.addFlashAttribute("msg", "Status operator sudah diubah");
         return "redirect:/admin/operators";
     }
 
@@ -57,11 +58,22 @@ public class OperatorAdminController {
         return "redirect:/admin/operators";
     }
 
+    @PostMapping("/{id}/email")
+    public String setEmail(@PathVariable String id, @RequestParam String email, RedirectAttributes ra) {
+        try {
+            service.setEmail(id, email);
+            ra.addFlashAttribute("msg", "Email operator sudah disimpan");
+        } catch (RuntimeException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/operators";
+    }
+
     @PostMapping("/{id}/reset-password")
     public String resetPassword(@PathVariable String id, @RequestParam String password, RedirectAttributes ra) {
         try {
             service.resetPassword(id, password);
-            ra.addFlashAttribute("msg", "Temporary password set; the operator must change it at next login");
+            ra.addFlashAttribute("msg", "Kata sandi sementara sudah dipasang; operator wajib menggantinya saat login berikutnya");
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

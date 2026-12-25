@@ -30,7 +30,7 @@ public class ChangePasswordController {
                          @RequestParam String confirmPassword,
                          Model model) {
         if (!newPassword.equals(confirmPassword)) {
-            model.addAttribute("error", "New password and confirmation do not match");
+            model.addAttribute("error", "Kata sandi baru dan konfirmasinya tidak sama");
             return "change-password";
         }
         try {

@@ -109,7 +109,8 @@ public class ScreenshotSeedData {
 
         // ---- A second operator (no open API for user management) -----------
         if (operatorService.list().stream().noneMatch(u -> u.getUsername().equals("operator1"))) {
-            operatorService.create("operator1", "Operator Piutang", UserRole.OPERATOR, "operator1-secret");
+            operatorService.create("operator1", "Operator Piutang", UserRole.OPERATOR, "operator1@example.test",
+                    "operator1-secret");
         }
 
         return new Seeded(

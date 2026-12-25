@@ -49,6 +49,17 @@ if absent. Additional users are managed under `/admin/operators` (ADMIN only). A
 every admin page and is refused every POST, the new/edit form pages and bulk upload, in
 `SecurityConfig`; the templates also hide those actions so a VIEWER is not offered them.
 
+## Password reset
+
+A user with an email address on record (`app_user.email`, set on the Operator screen) asks for a
+link at `/forgot-password` and sets a new password at `/reset-password?token=…`
+(`PasswordResetService`). The link is mailed over SMTP (`spring.mail.*` from `AR_MAIL_*`), starts with
+`ar.password-reset.base-url`, lives `ar.password-reset.token-ttl-minutes`, works once and is replaced
+by a newer request; only its SHA-256 is stored. The form answers the same for an unknown address. A
+mail the server refuses is shown to the requester and logged; nothing is queued. The mail health
+indicator is off, so an SMTP outage does not fail the deploy gate. A user without an address is reset
+by an ADMIN with a temporary password, as before.
+
 ## UI tests & locators
 
 Playwright UI tests live in `src/test/java/.../ui` (`PlaywrightTestBase` + one `*UiTest` per

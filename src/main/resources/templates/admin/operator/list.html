@@ -3,7 +3,7 @@
 <head th:replace="~{fragments :: head('Operator')}"></head>
 <body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
 <div th:replace="~{fragments :: sidebar('operators')}"></div>
-<main class="mx-auto max-w-5xl px-4 py-8 space-y-6">
+<main class="mx-auto max-w-7xl px-4 py-8 space-y-6">
     <h1 id="page-title" class="text-2xl font-semibold text-slate-900">Operator</h1>
     <div id="flash-msg" th:if="${msg}" class="rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700" th:text="${msg}"></div>
     <div id="flash-error" th:if="${error}" class="rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
@@ -17,6 +17,7 @@
                 <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
             </select>
         </div>
+        <div><label class="label" for="operator-email">Email</label><input id="operator-email" class="input" type="email" name="email" required/></div>
         <div><label class="label" for="operator-password">Kata Sandi</label><input id="operator-password" class="input" type="password" name="password" required/></div>
         <button id="btn-create-operator" class="btn-primary" type="submit">Buat</button>
     </form>
@@ -24,11 +25,19 @@
     <div class="card">
         <div class="table-wrap">
         <table id="operator-table" class="data-table">
-            <thead class="bg-slate-50"><tr><th class="th">Username</th><th class="th">Nama</th><th class="th">Role</th><th class="th">Aktif</th><th class="th">Kas Belum Teralokasi</th><th class="th"></th></tr></thead>
+            <thead class="bg-slate-50"><tr><th class="th">Username</th><th class="th">Nama</th><th class="th">Email</th><th class="th">Role</th><th class="th">Aktif</th><th class="th">Kas Belum Teralokasi</th><th class="th"></th></tr></thead>
             <tbody>
             <tr th:each="o : ${operators}" th:id="'operator-row-' + ${o.username}">
                 <td class="td font-mono" th:text="${o.username}"></td>
                 <td class="td" th:text="${o.displayName}"></td>
+                <td class="td">
+                    <form method="post" class="flex items-center gap-2" th:action="@{/admin/operators/{id}/email(id=${o.id})}">
+                        <input th:id="'input-email-' + ${o.username}" class="input w-52 px-2 py-1 text-xs" type="email"
+                               name="email" th:value="${o.email}" placeholder="belum ada email"/>
+                        <button th:id="'btn-set-email-' + ${o.username}" class="text-primary-700 hover:underline"
+                                type="submit">Simpan</button>
+                    </form>
+                </td>
                 <td class="td" th:text="${o.role}"></td>
                 <td class="td"><span th:class="${o.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${o.enabled} ? 'AKTIF' : 'NONAKTIF'"></span></td>
                 <td class="td">

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Sign in')}"></head>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Masuk')}"></head>
 <body class="min-h-screen bg-slate-50">
 <div class="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
     <!-- Ambient hi-tech backdrop -->
@@ -19,10 +19,13 @@
 
         <div class="card p-6">
             <div id="login-error" th:if="${param.error}" class="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700">
-                Invalid username or password.
+                Username atau kata sandi salah.
             </div>
             <div id="login-logout" th:if="${param.logout}" class="mb-4 rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700">
-                You have been signed out.
+                Sesi sudah diakhiri.
+            </div>
+            <div id="login-reset" th:if="${param.reset}" class="mb-4 rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700">
+                Kata sandi sudah diganti. Masuk dengan kata sandi baru.
             </div>
             <form id="login-form" th:action="@{/login}" method="post" class="space-y-4">
                 <div>
@@ -30,11 +33,14 @@
                     <input class="input" type="text" id="username" name="username" autofocus required/>
                 </div>
                 <div>
-                    <label class="label" for="password">Password</label>
+                    <label class="label" for="password">Kata Sandi</label>
                     <input class="input" type="password" id="password" name="password" required/>
                 </div>
-                <button id="btn-login" class="btn-primary w-full" type="submit">Sign in</button>
+                <button id="btn-login" class="btn-primary w-full" type="submit">Masuk</button>
             </form>
+            <p class="mt-4 text-center text-sm">
+                <a id="link-forgot-password" class="text-primary-700 hover:underline" th:href="@{/forgot-password}">Lupa kata sandi?</a>
+            </p>
         </div>
 
         <p class="mt-6 text-center text-xs text-slate-400">

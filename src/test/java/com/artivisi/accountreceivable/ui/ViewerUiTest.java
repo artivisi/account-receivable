@@ -67,7 +67,7 @@ class ViewerUiTest extends PlaywrightTestBase {
     private String loginAsViewer() {
         String username = "viewer" + unique();
         String password = "rahasia-" + username;
-        operatorService.create(username, "Viewer " + username, UserRole.VIEWER, password);
+        operatorService.create(username, "Viewer " + username, UserRole.VIEWER, username + "@example.test", password);
         login(username, password);
         return username;
     }

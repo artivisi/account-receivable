@@ -31,11 +31,22 @@ Isi formulir di bagian atas:
 | Kolom | Keterangan |
 |-------|------------|
 | Username | nama pengguna unik untuk login |
-| Display name | nama tampilan |
+| Nama Tampilan | nama tampilan |
 | Role | `ADMIN`, `OPERATOR`, atau `VIEWER` (baca saja) |
-| Password | kata sandi awal |
+| Email | alamat tujuan tautan lupa kata sandi; satu alamat untuk satu pengguna |
+| Kata Sandi | kata sandi awal, minimal 12 karakter; wajib diganti saat login pertama |
 
-Klik **Create**. Pengguna baru muncul di tabel.
+Klik **Buat**. Pengguna baru muncul di tabel.
+
+### Mengubah email
+
+Kolom **Email** pada setiap baris dapat diisi atau diganti, lalu klik **Simpan**. Pengguna dengan kolom
+email kosong tidak dapat menggunakan **Lupa kata sandi?**.
+
+### Reset kata sandi oleh ADMIN
+
+Isi kata sandi sementara (minimal 12 karakter) pada baris pengguna, lalu klik **Reset Kata Sandi**.
+Pengguna wajib menggantinya saat login berikutnya.
 
 ### Mengaktifkan / menonaktifkan
 

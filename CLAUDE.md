@@ -110,6 +110,14 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
   `INSTALLMENT` semantics (one charge, many payments) and does not reuse numbers, so the path is inert.
 - `consumerReference` on the gateway `Charge` carries this app's invoice/installment id for matching.
 
+## Admin UI users
+
+`app_user`, form login, roles ADMIN / OPERATOR / VIEWER. A user with an email address resets a
+forgotten password through a mailed link (`PasswordResetService`, `/forgot-password`); the address is
+optional in the table and required on the create form. This is the only mail AR sends itself, over
+SMTP — debtor notifications stay with the deployment's hub. Do not turn the mail health indicator
+on: the deploy gates on health.
+
 ## API clients
 
 `/api/**` takes a Bearer token of a registered client and nothing else; a logged-in admin session is

@@ -15,6 +15,9 @@ import java.util.List;
 @Service
 public class OperatorService {
 
+    private static final java.util.regex.Pattern EMAIL =
+            java.util.regex.Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+
     private final AppUserRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
@@ -32,15 +35,21 @@ public class OperatorService {
     }
 
     @Transactional
-    public AppUser create(String username, String displayName, UserRole role, String password) {
+    public AppUser create(String username, String displayName, UserRole role, String email, String password) {
         if (repository.existsByUsername(username)) {
-            throw new DuplicateException("Username already exists: " + username);
+            throw new DuplicateException("Username sudah digunakan: " + username);
         }
+        String address = normalizeEmail(email);
+        if (address == null) {
+            throw new InvalidRequestException("Email wajib diisi");
+        }
+        requireEmailFree(address, null);
         validatePassword(password);
         AppUser user = new AppUser();
         user.setUsername(username);
         user.setDisplayName(displayName);
         user.setRole(role);
+        user.setEmail(address);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setEnabled(true);
         user.setMustChangePassword(true);
@@ -65,7 +74,7 @@ public class OperatorService {
         AppUser user = repository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("User not found: " + username));
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new InvalidRequestException("Current password is incorrect");
+            throw new InvalidRequestException("Kata sandi saat ini salah");
         }
         validatePassword(newPassword);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
@@ -74,10 +83,45 @@ public class OperatorService {
                 "username=" + user.getUsername());
     }
 
-    private void validatePassword(String password) {
+    /** The one password rule, shared with the mailed reset. */
+    public static void validatePassword(String password) {
         if (password == null || password.length() < 12) {
-            throw new InvalidRequestException("Password must be at least 12 characters");
+            throw new InvalidRequestException("Kata sandi minimal 12 karakter");
         }
+    }
+
+    /** Sets or, with a blank value, removes the address a reset link is mailed to. */
+    @Transactional
+    public void setEmail(String id, String email) {
+        AppUser user = repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("User not found: " + id));
+        String address = normalizeEmail(email);
+        if (address != null) {
+            requireEmailFree(address, id);
+        }
+        user.setEmail(address);
+        auditService.record("OPERATOR_EMAIL_SET", "AppUser", id,
+                "username=" + user.getUsername() + (address == null ? " removed" : ""));
+    }
+
+    /** Lower case and trimmed; null for blank. Refuses what is not an address. */
+    public static String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        String address = email.strip().toLowerCase(java.util.Locale.ROOT);
+        if (address.length() > 255 || !EMAIL.matcher(address).matches()) {
+            throw new InvalidRequestException("Alamat email tidak valid");
+        }
+        return address;
+    }
+
+    private void requireEmailFree(String address, String exceptUserId) {
+        repository.findByEmail(address)
+                .filter(other -> !other.getId().equals(exceptUserId))
+                .ifPresent(other -> {
+                    throw new DuplicateException("Email sudah digunakan pengguna lain: " + other.getUsername());
+                });
     }
 
     /**

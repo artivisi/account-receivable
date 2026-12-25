@@ -69,6 +69,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Password-reset links for admin UI users; the only mail AR sends itself. Notifications to
+             debtors go through the deployment's notification hub. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- Producer only: AR publishes notification facts to the hub topic. No @KafkaListener.
              Spring Boot 4 modularized autoconfiguration: the Kafka autoconfig (KafkaTemplate bean)
              lives in spring-boot-kafka and must be present alongside spring-kafka. -->
@@ -123,6 +129,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- In-process SMTP server: the password-reset tests read the mail AR sent. -->
+        <dependency>
+            <groupId>com.icegreen</groupId>
+            <artifactId>greenmail</artifactId>
+            <version>2.1.14</version>
             <scope>test</scope>
         </dependency>
         <!-- Validates inbound v2 commands against contracts/v2/messages.schema.json: the same file the
