@@ -69,7 +69,7 @@ atau ditutup bila lunas, dan aplikasi hulu menerima `payment.received` dengan `s
 
 Satu nomor bukti hanya bisa dicatat sekali; nomor yang sama ditolak beserta catatan pembayaran yang
 sudah memakainya. Nilai yang melebihi sisa faktur juga ditolak — kelebihan bayar di loket diselesaikan
-di loket. Formulir ini hanya tampil bagi ADMIN dan OPERATOR.
+di loket. Formulir ini hanya tampil bagi pengguna dengan hak Catat pembayaran.
 
 ### Pembayar datang setelah lewat jatuh tempo
 

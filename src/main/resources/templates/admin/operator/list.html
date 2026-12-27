@@ -1,85 +1,39 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Operator')}"></head>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Pengguna')}"></head>
 <body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
 <div th:replace="~{fragments :: sidebar('operators')}"></div>
 <main class="mx-auto max-w-7xl px-4 py-8 space-y-6">
-    <h1 id="page-title" class="text-2xl font-semibold text-slate-900">Operator</h1>
+    <div class="flex items-center justify-between">
+        <h1 id="page-title" class="text-2xl font-semibold text-slate-900">Pengguna</h1>
+        <a id="btn-new-operator" th:href="@{/admin/operators/new}" class="btn-primary">+ Pengguna Baru</a>
+    </div>
     <div id="flash-msg" th:if="${msg}" class="rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700" th:text="${msg}"></div>
     <div id="flash-error" th:if="${error}" class="rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
-
-    <form id="operator-form" class="card flex flex-wrap items-end gap-3 p-6" th:action="@{/admin/operators}" method="post">
-        <div><label class="label" for="operator-username">Username</label><input id="operator-username" class="input font-mono" name="username" required/></div>
-        <div><label class="label" for="operator-display-name">Nama Tampilan</label><input id="operator-display-name" class="input" name="displayName" required/></div>
-        <div>
-            <label class="label" for="operator-role">Role</label>
-            <select id="operator-role" class="input" name="role">
-                <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
-            </select>
-        </div>
-        <div>
-            <label class="label" for="operator-api-client">Klien API (role DEVELOPER)</label>
-            <select id="operator-api-client" class="input" name="apiClientId">
-                <option value="">—</option>
-                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.name}"></option>
-            </select>
-        </div>
-        <div><label class="label" for="operator-email">Email</label><input id="operator-email" class="input" type="email" name="email" required/></div>
-        <div><label class="label" for="operator-password">Kata Sandi</label><input id="operator-password" class="input" type="password" name="password" required/></div>
-        <button id="btn-create-operator" class="btn-primary" type="submit">Buat</button>
-    </form>
 
     <div class="card">
         <div class="table-wrap">
         <table id="operator-table" class="data-table">
-            <thead class="bg-slate-50"><tr><th class="th">Pengguna</th><th class="th">Email</th><th class="th">Role</th><th class="th">Aktif</th><th class="th w-36 whitespace-normal">Hak Kas Belum Teralokasi</th><th class="th">Reset Kata Sandi</th></tr></thead>
+            <thead class="bg-slate-50"><tr><th class="th">Pengguna</th><th class="th">Email</th><th class="th whitespace-normal">Hak Akses</th><th class="th">Status</th><th class="th"></th></tr></thead>
             <tbody>
             <tr th:each="o : ${operators}" th:id="'operator-row-' + ${o.username}">
                 <td class="td">
                     <div class="font-mono" th:text="${o.username}"></div>
                     <div class="text-xs text-slate-500" th:text="${o.displayName}"></div>
                 </td>
-                <td class="td">
-                    <form method="post" class="flex items-center gap-2" th:action="@{/admin/operators/{id}/email(id=${o.id})}">
-                        <input th:id="'input-email-' + ${o.username}" class="input w-40 px-2 py-1 text-xs" type="email"
-                               name="email" th:value="${o.email}" placeholder="belum ada email"/>
-                        <button th:id="'btn-set-email-' + ${o.username}" class="btn-ghost px-3 py-1 text-xs whitespace-nowrap"
-                                type="submit">Simpan</button>
-                    </form>
+                <td class="td" th:id="'operator-email-' + ${o.username}" th:text="${o.email} ?: '—'"></td>
+                <td class="td whitespace-normal">
+                    <div th:id="'operator-permissions-' + ${o.username}" class="flex flex-wrap gap-1">
+                        <span th:each="p : ${permissions}" th:if="${o.has(p)}" class="badge-info" th:text="${p.label}"></span>
+                        <span th:if="${o.permissions.isEmpty()}" class="badge-muted">TIDAK ADA</span>
+                    </div>
+                    <div th:if="${o.apiClient}" th:id="'operator-client-' + ${o.username}" class="mt-1 text-xs text-slate-500"
+                         th:text="${o.apiClient.name}"></div>
                 </td>
-                <td class="td">
-                    <span th:text="${o.role}"></span>
-                    <div th:if="${o.apiClient}" th:id="'operator-client-' + ${o.username}" class="text-xs text-slate-500" th:text="${o.apiClient.name}"></div>
-                </td>
-                <td class="td">
-                    <form method="post" class="flex items-center gap-2" th:action="@{/admin/operators/{id}/enabled(id=${o.id})}">
-                        <input type="hidden" name="enabled" th:value="${!o.enabled}"/>
-                        <span th:class="${o.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${o.enabled} ? 'AKTIF' : 'NONAKTIF'"></span>
-                        <button th:id="'btn-toggle-operator-' + ${o.username}" type="submit"
-                                th:class="${o.enabled} ? 'btn-danger px-3 py-1 text-xs whitespace-nowrap' : 'btn-ghost px-3 py-1 text-xs whitespace-nowrap'"
-                                th:text="${o.enabled} ? 'Nonaktifkan' : 'Aktifkan'">Toggle</button>
-                    </form>
-                </td>
-                <td class="td">
-                    <form method="post" class="flex items-center gap-2"
-                          th:action="@{/admin/operators/{id}/resolve-unapplied-cash(id=${o.id})}">
-                        <input type="hidden" name="granted" th:value="${!o.resolveUnappliedCash}"/>
-                        <span th:id="'resolve-cash-state-' + ${o.username}"
-                              th:class="${o.resolveUnappliedCash} ? 'badge-ok' : 'badge-muted'"
-                              th:text="${o.resolveUnappliedCash} ? 'BOLEH' : 'TIDAK'"></span>
-                        <button th:id="'btn-toggle-resolve-cash-' + ${o.username}" class="btn-ghost px-3 py-1 text-xs whitespace-nowrap"
-                                type="submit" th:text="${o.resolveUnappliedCash} ? 'Cabut Hak' : 'Beri Hak'">Toggle</button>
-                    </form>
-                </td>
-                <td class="td">
-                    <form method="post" th:action="@{/admin/operators/{id}/reset-password(id=${o.id})}"
-                          class="flex items-center gap-2">
-                        <input th:id="'input-reset-password-' + ${o.username}" class="input w-32 px-2 py-1 text-xs"
-                               type="password" name="password" placeholder="sandi sementara" minlength="12" required
-                               title="Minimal 12 karakter"/>
-                        <button th:id="'btn-reset-password-' + ${o.username}" class="btn-ghost px-3 py-1 text-xs whitespace-nowrap"
-                                type="submit">Reset</button>
-                    </form>
+                <td class="td"><span th:class="${o.enabled} ? 'badge-ok' : 'badge-muted'" th:text="${o.enabled} ? 'AKTIF' : 'NONAKTIF'"></span></td>
+                <td class="td text-right">
+                    <a th:id="'btn-edit-operator-' + ${o.username}" class="btn-ghost px-3 py-1 text-xs"
+                       th:href="@{/admin/operators/{id}(id=${o.id})}">Ubah</a>
                 </td>
             </tr>
             </tbody>

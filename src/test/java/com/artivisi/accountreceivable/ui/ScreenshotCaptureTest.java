@@ -52,6 +52,8 @@ class ScreenshotCaptureTest extends PlaywrightTestBase {
         capture(dir, "17-statement", "/admin/reports/statement?debtorCode=" + s.statementDebtorCode());
         capture(dir, "18-audit", "/admin/audit");
         capture(dir, "19-operators", "/admin/operators");
+        capture(dir, "19a-operator-detail", "/admin/operators/" + jdbcTemplate.queryForObject(
+                "select id from app_user where username = 'operator1'", String.class));
         capture(dir, "20-bulk-upload", "/admin/bulk-uploads");
     }
 

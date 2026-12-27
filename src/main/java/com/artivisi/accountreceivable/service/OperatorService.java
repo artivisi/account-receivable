@@ -2,7 +2,7 @@ package com.artivisi.accountreceivable.service;
 
 import com.artivisi.accountreceivable.entity.ApiClient;
 import com.artivisi.accountreceivable.entity.AppUser;
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.entity.Permission;
 import com.artivisi.accountreceivable.exception.DuplicateException;
 import com.artivisi.accountreceivable.exception.InvalidRequestException;
 import com.artivisi.accountreceivable.exception.NotFoundException;
@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 @Service
 public class OperatorService {
@@ -38,39 +40,18 @@ public class OperatorService {
         return repository.findAll();
     }
 
-    @Transactional
-    public AppUser create(String username, String displayName, UserRole role, String email, String password) {
-        if (role == UserRole.DEVELOPER) {
-            throw new InvalidRequestException("Pengguna DEVELOPER wajib memiliki Klien API");
-        }
-        return newUser(username, displayName, role, email, null, password);
-    }
-
-    /** A DEVELOPER, bound to the API client of the application that person maintains. */
-    @Transactional
-    public AppUser createDeveloper(String username, String displayName, String email, String apiClientId,
-                                   String password) {
-        if (apiClientId == null || apiClientId.isBlank()) {
-            throw new InvalidRequestException("Pengguna DEVELOPER wajib memiliki Klien API");
-        }
-        ApiClient client = apiClients.findById(apiClientId)
-                .orElseThrow(() -> new NotFoundException("API client not found: " + apiClientId));
-        return newUser(username, displayName, UserRole.DEVELOPER, email, client, password);
-    }
-
-    /** The API client of a DEVELOPER, read from the database on every call. */
     @Transactional(readOnly = true)
-    public ApiClient clientOfDeveloper(String username) {
-        AppUser user = repository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("User not found: " + username));
-        if (user.getRole() != UserRole.DEVELOPER || user.getApiClient() == null) {
-            throw new IllegalStateException("User " + username + " is not a DEVELOPER with an API client");
-        }
-        return user.getApiClient();
+    public AppUser get(String id) {
+        return repository.findById(id).orElseThrow(() -> new NotFoundException("User not found: " + id));
     }
 
-    private AppUser newUser(String username, String displayName, UserRole role, String email, ApiClient client,
-                            String password) {
+    /**
+     * A new user with the permissions stated. {@code apiClientId} is the client whose secret the user
+     * may replace: required with API_CLIENT_CREDENTIALS, refused without it.
+     */
+    @Transactional
+    public AppUser create(String username, String displayName, String email, String password,
+                          Set<Permission> permissions, String apiClientId) {
         if (repository.existsByUsername(username)) {
             throw new DuplicateException("Username sudah digunakan: " + username);
         }
@@ -80,19 +61,95 @@ public class OperatorService {
         }
         requireEmailFree(address, null);
         validatePassword(password);
+        Set<Permission> granted = ordered(permissions);
+        ApiClient client = clientFor(granted, apiClientId);
         AppUser user = new AppUser();
         user.setUsername(username);
         user.setDisplayName(displayName);
-        user.setRole(role);
+        user.getPermissions().addAll(granted);
         user.setApiClient(client);
         user.setEmail(address);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setEnabled(true);
         user.setMustChangePassword(true);
         AppUser saved = repository.save(user);
-        auditService.record("OPERATOR_CREATED", "AppUser", saved.getId(), "username=" + username + " role=" + role
-                + (client == null ? "" : " client=" + client.getCode()));
+        auditService.record("OPERATOR_CREATED", "AppUser", saved.getId(),
+                "username=" + username + grantDetail(granted, client));
         return saved;
+    }
+
+    /**
+     * Replaces the user's permissions and API client. Takes effect at the user's next login, because
+     * a session keeps the authorities it was opened with.
+     */
+    @Transactional
+    public void setPermissions(String id, Set<Permission> permissions, String apiClientId) {
+        AppUser user = get(id);
+        Set<Permission> granted = ordered(permissions);
+        ApiClient client = clientFor(granted, apiClientId);
+        if (user.isEnabled() && user.has(Permission.MANAGE_USERS) && !granted.contains(Permission.MANAGE_USERS)) {
+            requireAnotherUserManager(id);
+        }
+        user.getPermissions().clear();
+        user.getPermissions().addAll(granted);
+        user.setApiClient(client);
+        auditService.record("OPERATOR_PERMISSIONS_SET", "AppUser", id,
+                "username=" + user.getUsername() + grantDetail(granted, client));
+    }
+
+    /** The API client of a user who holds API_CLIENT_CREDENTIALS, read from the database on every call. */
+    @Transactional(readOnly = true)
+    public ApiClient clientOfDeveloper(String username) {
+        AppUser user = repository.findByUsername(username)
+                .orElseThrow(() -> new NotFoundException("User not found: " + username));
+        if (!user.has(Permission.API_CLIENT_CREDENTIALS) || user.getApiClient() == null) {
+            throw new IllegalStateException("User " + username + " holds no API client credentials");
+        }
+        return user.getApiClient();
+    }
+
+    private static Set<Permission> ordered(Set<Permission> permissions) {
+        if (permissions == null || permissions.isEmpty()) {
+            throw new InvalidRequestException("Pilih minimal satu hak akses");
+        }
+        Set<Permission> granted = new TreeSet<>(permissions);
+        for (Permission p : granted) {
+            if (p.needsView() && !granted.contains(Permission.VIEW_RECEIVABLES)) {
+                throw new InvalidRequestException("Hak " + p.getLabel() + " memerlukan hak "
+                        + Permission.VIEW_RECEIVABLES.getLabel());
+            }
+        }
+        return granted;
+    }
+
+    /** The client that goes with the permissions: one with API_CLIENT_CREDENTIALS, none without. */
+    private ApiClient clientFor(Set<Permission> granted, String apiClientId) {
+        boolean stated = apiClientId != null && !apiClientId.isBlank();
+        if (!granted.contains(Permission.API_CLIENT_CREDENTIALS)) {
+            if (stated) {
+                throw new InvalidRequestException("Klien API hanya untuk hak "
+                        + Permission.API_CLIENT_CREDENTIALS.getLabel());
+            }
+            return null;
+        }
+        if (!stated) {
+            throw new InvalidRequestException("Hak " + Permission.API_CLIENT_CREDENTIALS.getLabel()
+                    + " memerlukan Klien API");
+        }
+        return apiClients.findById(apiClientId)
+                .orElseThrow(() -> new NotFoundException("API client not found: " + apiClientId));
+    }
+
+    private static String grantDetail(Set<Permission> granted, ApiClient client) {
+        return " permissions=" + granted + (client == null ? "" : " client=" + client.getCode());
+    }
+
+    /** Refuses the change that would leave no enabled user able to manage users. */
+    private void requireAnotherUserManager(String exceptUserId) {
+        if (repository.countOtherEnabledHolders(Permission.MANAGE_USERS, exceptUserId) == 0) {
+            throw new InvalidRequestException("Pengguna ini satu-satunya pengguna aktif dengan hak "
+                    + Permission.MANAGE_USERS.getLabel() + ". Berikan hak tersebut kepada pengguna lain terlebih dahulu");
+        }
     }
 
     /** Admin sets a temporary password; the operator must replace it at next login. */
@@ -161,23 +218,13 @@ public class OperatorService {
                 });
     }
 
-    /**
-     * Grant or withdraw the right to allocate and refund parked payments. Takes effect at the
-     * user's next login, because a session keeps the authorities it was opened with.
-     */
-    @Transactional
-    public void setResolveUnappliedCash(String id, boolean granted) {
-        AppUser user = repository.findById(id)
-                .orElseThrow(() -> new NotFoundException("User not found: " + id));
-        user.setResolveUnappliedCash(granted);
-        auditService.record("OPERATOR_RESOLVE_UNAPPLIED_CASH_" + (granted ? "GRANTED" : "WITHDRAWN"),
-                "AppUser", id, "username=" + user.getUsername());
-    }
-
     @Transactional
     public void setEnabled(String id, boolean enabled) {
         AppUser user = repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("User not found: " + id));
+        if (!enabled && user.isEnabled() && user.has(Permission.MANAGE_USERS)) {
+            requireAnotherUserManager(id);
+        }
         user.setEnabled(enabled);
         auditService.record("OPERATOR_" + (enabled ? "ENABLED" : "DISABLED"), "AppUser", id,
                 "username=" + user.getUsername());

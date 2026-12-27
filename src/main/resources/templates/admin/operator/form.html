@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Pengguna Baru')}"></head>
+<body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
+<div th:replace="~{fragments :: sidebar('operators')}"></div>
+<main class="mx-auto max-w-3xl px-4 py-8">
+    <h1 id="page-title" class="mb-6 text-2xl font-semibold text-slate-900">Pengguna Baru</h1>
+    <div id="flash-error" th:if="${error}" class="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
+    <form id="operator-form" class="card space-y-4 p-6" th:action="@{/admin/operators}" method="post">
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label" for="operator-username">Username</label><input id="operator-username" class="input font-mono" name="username" required/></div>
+            <div><label class="label" for="operator-display-name">Nama Tampilan</label><input id="operator-display-name" class="input" name="displayName" required/></div>
+            <div><label class="label" for="operator-email">Email</label><input id="operator-email" class="input" type="email" name="email" required/></div>
+            <div>
+                <label class="label" for="operator-password">Kata Sandi Sementara</label>
+                <input id="operator-password" class="input" type="password" name="password" minlength="12" required/>
+                <p class="mt-1 text-xs text-slate-500">Minimal 12 karakter. Pengguna wajib menggantinya saat login pertama.</p>
+            </div>
+        </div>
+        <fieldset>
+            <legend class="label">Hak Akses</legend>
+            <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                <label th:each="p : ${permissions}" class="flex cursor-pointer items-start gap-3 px-4 py-3">
+                    <input th:id="'perm-' + ${p.name()}" type="checkbox" name="permissions" th:value="${p.name()}"
+                           class="mt-1 h-4 w-4 rounded border-slate-300 text-primary-600"/>
+                    <span>
+                        <span class="block text-sm font-medium text-slate-800" th:text="${p.label}"></span>
+                        <span class="block text-xs text-slate-500" th:text="${p.description}"></span>
+                    </span>
+                </label>
+            </div>
+        </fieldset>
+        <div>
+            <label class="label" for="operator-api-client">Klien API</label>
+            <select id="operator-api-client" class="input" name="apiClientId">
+                <option value="">—</option>
+                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.name}"></option>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Wajib dipilih untuk hak Kredensial klien API dan dikosongkan untuk pengguna tanpa hak tersebut.</p>
+        </div>
+        <div class="flex gap-2">
+            <button id="btn-create-operator" class="btn-primary" type="submit">Buat</button>
+            <a id="btn-cancel" class="btn-ghost" th:href="@{/admin/operators}">Batal</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

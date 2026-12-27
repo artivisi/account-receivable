@@ -136,10 +136,10 @@
         <p id="no-permission-note" sec:authorize="!hasAuthority('RESOLVE_UNAPPLIED_CASH')"
            class="rounded-md border border-[#e7c2be] bg-[#fbf1f0] px-3 py-2 text-[#a33b32]">
             Akun ini hanya dapat melihat pembayaran, sehingga formulir alokasi dan pengembalian tidak ditampilkan.
-            Kedua tindakan di bawah dilakukan oleh pengguna yang memiliki hak Kas Belum Teralokasi.
-            Admin memberikan hak tersebut di menu
-            <a sec:authorize="hasRole('ADMIN')" id="link-grant-right" class="font-semibold underline" th:href="@{/admin/operators}">Operator</a><span sec:authorize="!hasRole('ADMIN')">Operator</span>
-            pada kolom Kas Belum Teralokasi. Hak tersebut aktif setelah pengguna login ulang.</p>
+            Kedua tindakan di bawah dilakukan oleh pengguna yang memiliki hak Selesaikan pembayaran tertahan.
+            Hak tersebut diberikan di menu
+            <a sec:authorize="hasAuthority('MANAGE_USERS')" id="link-grant-right" class="font-semibold underline" th:href="@{/admin/operators}">Pengguna</a><span sec:authorize="!hasAuthority('MANAGE_USERS')">Pengguna</span>
+            oleh pengguna dengan hak Kelola pengguna, dan aktif setelah login ulang.</p>
         <p id="cash-guide-debtor" th:if="${cash.debtorCode == null}">Pembayaran ini belum memiliki debitur.
             Tetapkan debitur terlebih dahulu pada bagian Tetapkan Debitur. Setelah itu, daftar faktur debitur tersebut tampil dan dana dapat dialokasikan.</p>
         <ol class="list-decimal space-y-1 pl-5">

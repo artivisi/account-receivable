@@ -44,20 +44,41 @@ The generated `app.css` IS committed so the build/runtime needs no Node/Tailwind
 
 ## Auth bootstrap
 
-`ar.admin.username` / `ar.admin.password` (required env config) seed an ADMIN user on first start
-if absent. Additional users are managed under `/admin/operators` (ADMIN only). A `VIEWER` reads
-every admin page and is refused every POST, the new/edit form pages and bulk upload, in
-`SecurityConfig`; the templates also hide those actions so a VIEWER is not offered them.
+`ar.admin.username` / `ar.admin.password` (required env config) seed a first user on start if
+absent, with every permission except the two that are granted to a person (parked payments, one API
+client's secret).
+
+## Users and permissions
+
+There are no roles. `/admin/operators` (menu **Pengguna**, needs MANAGE_USERS) lists the users with
+their permissions; `/admin/operators/new` creates one; `/admin/operators/{id}` holds everything that
+can be changed about one user: permission checkboxes and API client, email, temporary password,
+enabled. `Permission` carries the Indonesian label and description shown beside each checkbox.
+
+| Permission | Opens |
+|---|---|
+| VIEW_RECEIVABLES | every GET under `/admin` except the form pages and the two screens below |
+| MANAGE_RECEIVABLES | new/edit forms, bulk upload, and every POST not named in another row |
+| RECORD_PAYMENT | `POST /admin/invoices/*/payments`, `/admin/anomalies/*/book-payment` |
+| CREDIT_AND_WRITE_OFF | `POST /admin/invoices/*/credit-notes`, `/write-off`, `/keep` |
+| RESOLVE_UNAPPLIED_CASH | `POST /admin/cash-applications/*/debtor`, `/allocate`, `/refund` |
+| MANAGE_USERS | `/admin/operators/**` |
+| MANAGE_API_CLIENTS | `/admin/api-clients/**` |
+| API_CLIENT_CREDENTIALS | `/developer/**`, for the one client set on the user |
+
+The rules are in `SecurityConfig`; the templates hide what would be refused. The sidebar shows the
+receivables menu only with VIEW_RECEIVABLES, so a user who only manages users sees that entry alone.
 
 ## Developer accounts
 
-Role `DEVELOPER`, created on the Operator screen with a Klien API chosen. After login the account
+A user with API_CLIENT_CREDENTIALS and a Klien API chosen. With nothing else granted, the account
 lands on `/developer` (`DeveloperController`, template `developer.html`, no sidebar): client code, id,
-status, last rotation, and **Ganti Client Secret**. Every `/admin` page answers 403 for it.
+status, last rotation, and **Ganti Client Secret**, and every `/admin` page answers 403 for it. A
+user who also holds other permissions reaches the page from the sidebar (**Kredensial API**).
 
 ## Password reset
 
-A user with an email address on record (`app_user.email`, set on the Operator screen) asks for a
+A user with an email address on record (`app_user.email`, set on the user's page) asks for a
 link at `/forgot-password` and sets a new password at `/reset-password?token=…`
 (`PasswordResetService`). The link is mailed over SMTP (`spring.mail.*` from `AR_MAIL_*`; `AR_MAIL_AUTH=false` for a relay that
 admits the server by IP address, and then no username or password may be set), starts with
@@ -65,7 +86,7 @@ admits the server by IP address, and then no username or password may be set), s
 by a newer request; only its SHA-256 is stored. The form answers the same for an unknown address. A
 mail the server refuses is shown to the requester and logged; nothing is queued. The mail health
 indicator is off, so an SMTP outage does not fail the deploy gate. A user without an address is reset
-by an ADMIN with a temporary password, as before.
+by a user with MANAGE_USERS, with a temporary password.
 
 ## UI tests & locators
 

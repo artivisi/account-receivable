@@ -21,7 +21,7 @@ Gambar tersimpan di `docs/user-manual/screenshots/`.
 4. [Penagihan & Pembayaran](04-penagihan.md) — tagihan VA dan aplikasi kas
 5. [Pengingat Tunggakan (Dunning)](05-dunning.md) — menjalankan dan meninjau pengingat
 6. [Laporan](06-laporan.md) — umur piutang, rekap per tipe, rekening koran debitur
-7. [Audit & Operator](07-audit-operator.md) — log audit dan manajemen pengguna
+7. [Audit & Pengguna](07-audit-operator.md) — log audit dan manajemen pengguna
 
 ## Data contoh yang digunakan di panduan ini
 

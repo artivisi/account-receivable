@@ -100,7 +100,8 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
   `payment.received` for its own share and its VA cancelled or repriced — or marked refunded with
   the transfer's reference. A remainder stays held (`PARTIALLY_APPLIED`); a refund always takes all
   of it. A payment with no charge needs its debtor, VA and bank stated first. The right is the
-  `RESOLVE_UNAPPLIED_CASH` authority, granted per user; no role implies it, ADMIN included. Nothing
+  `RESOLVE_UNAPPLIED_CASH` permission, granted per user like every other; the bootstrap admin does not
+  hold it. Nothing
   allocates by itself.
 - **VA-number reuse / supersede.** A VA number points to at most one payable bill. If a new charge
   targets a number the gateway still holds active (`409 VA_NUMBER_BUSY`), AR treats the new bill as
@@ -112,10 +113,17 @@ AR is a **Consumer** of the gateway (it holds a client id/secret + a webhook end
 
 ## Admin UI users
 
-`app_user`, form login, roles ADMIN / OPERATOR / VIEWER / DEVELOPER. A DEVELOPER is bound to one API
-client (`app_user.id_api_client`, required for that role and refused for the others), opens
-`/developer` only, and may replace that client's secret; the client is read off the logged-in user,
-never from the request. `/` sends each role to its start page. A user with an email address resets a
+`app_user`, form login. **No roles: each user holds permissions directly** (`Permission`,
+`app_user_permission`), and the permission names are the session's authorities. A deployment has a
+handful of users, so a role was a named bundle with exceptions beside it. Reading is
+VIEW_RECEIVABLES (every GET under `/admin`); each POST belongs to one permission in `SecurityConfig`,
+and what is not listed there belongs to MANAGE_RECEIVABLES. `OperatorService` keeps three rules:
+an action on the receivables pages needs VIEW_RECEIVABLES, API_CLIENT_CREDENTIALS goes with exactly
+one API client (`app_user.id_api_client`; the client is read off the logged-in user, never from the
+request), and the last enabled holder of MANAGE_USERS keeps it. A change applies at the user's next
+login. `/` sends each user to the first page it may open. Users are managed at `/admin/operators`
+(list, `/new`, one page per user). A new permission needs the enum constant, the check constraint in
+a migration, and its rule in `SecurityConfig`. A user with an email address resets a
 forgotten password through a mailed link (`PasswordResetService`, `/forgot-password`); the address is
 optional in the table and required on the create form. This is the only mail AR sends itself, over
 SMTP — debtor notifications stay with the deployment's hub. Do not turn the mail health indicator
@@ -124,7 +132,7 @@ on: the deploy gates on health.
 ## API clients
 
 `/api/**` takes a Bearer token of a registered client and nothing else; a logged-in admin session is
-refused there, because the API has no CSRF protection. Clients are registered by an ADMIN at
+refused there, because the API has no CSRF protection. Clients are registered by a user with MANAGE_API_CLIENTS at
 `/admin/api-clients` and exchange id + secret at `POST /oauth2/token` (client credentials grant).
 
 - Tokens are opaque and stored as SHA-256, the secret as BCrypt and shown once. No signing key

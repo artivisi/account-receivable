@@ -1,6 +1,6 @@
 package com.artivisi.accountreceivable.ui;
 
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.support.Grants;
 import jakarta.mail.Address;
 import jakarta.mail.Message;
 import jakarta.mail.internet.MimeMessage;
@@ -143,14 +143,14 @@ class PasswordResetUiTest extends PlaywrightTestBase {
     void adminSetsAnOperatorsAddress_whichThenReceivesTheLink() {
         String username = "op" + unique();
         // Through the service with an address, then the address is replaced on the screen.
-        operatorService.create(username, "Operator " + username, UserRole.OPERATOR,
-                "lama-" + username + "@example.test", "rahasia-panjang-" + username);
+        String id = operatorService.create(username, "Operator " + username,
+                "lama-" + username + "@example.test", "rahasia-panjang-" + username, Grants.STAFF, null).getId();
         loginAsAdmin();
-        page.navigate(baseUrl() + "/admin/operators");
-        page.fill("#input-email-" + username, "Baru-" + username + "@Example.Test");
-        page.click("#btn-set-email-" + username);
-        page.waitForURL("**/admin/operators");
-        assertThat(page.locator("#input-email-" + username)).hasValue("baru-" + username + "@example.test");
+        page.navigate(baseUrl() + "/admin/operators/" + id);
+        page.fill("#input-email", "Baru-" + username + "@Example.Test");
+        page.click("#btn-set-email");
+        assertThat(page.locator("#flash-msg")).containsText("Email pengguna sudah disimpan");
+        assertThat(page.locator("#input-email")).hasValue("baru-" + username + "@example.test");
 
         context.clearCookies();
         submitRequest("baru-" + username + "@example.test");
@@ -164,19 +164,19 @@ class PasswordResetUiTest extends PlaywrightTestBase {
         String second = newOperator();
         loginAsAdmin();
         page.navigate(baseUrl() + "/admin/operators");
-        page.fill("#input-email-" + second, addressOf(first));
-        page.click("#btn-set-email-" + second);
-        page.waitForURL("**/admin/operators");
+        page.click("#btn-edit-operator-" + second);
+        page.fill("#input-email", addressOf(first));
+        page.click("#btn-set-email");
         assertThat(page.locator("#flash-error")).containsText(first);
-        assertThat(page.locator("#input-email-" + second)).hasValue(addressOf(second));
+        assertThat(page.locator("#input-email")).hasValue(addressOf(second));
     }
 
     private final java.util.Map<String, String> originalHashes = new java.util.HashMap<>();
 
     private String newOperator() {
         String username = "reset" + unique();
-        operatorService.create(username, "Operator " + username, UserRole.OPERATOR, addressOf(username),
-                "rahasia-panjang-" + username);
+        operatorService.create(username, "Operator " + username, addressOf(username),
+                "rahasia-panjang-" + username, Grants.STAFF, null);
         originalHashes.put(username, passwordHashOf(username));
         return username;
     }

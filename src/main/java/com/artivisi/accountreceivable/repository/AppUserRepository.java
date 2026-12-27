@@ -13,4 +13,10 @@ public interface AppUserRepository extends JpaRepository<AppUser, String> {
 
     /** Addresses are stored in lower case; pass one in lower case. */
     Optional<AppUser> findByEmail(String email);
+
+    /** Enabled users other than {@code exceptId} who hold the permission. */
+    @org.springframework.data.jpa.repository.Query("""
+            select count(u) from AppUser u
+            where u.enabled = true and u.id <> :exceptId and :permission member of u.permissions""")
+    long countOtherEnabledHolders(com.artivisi.accountreceivable.entity.Permission permission, String exceptId);
 }

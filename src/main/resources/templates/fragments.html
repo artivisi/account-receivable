@@ -17,7 +17,7 @@
 <aside th:fragment="sidebar(active)" id="sidebar"
        class="fixed inset-y-0 left-0 z-30 flex w-60 flex-col bg-gradient-to-b from-primary-900 to-primary-950 text-primary-100 shadow-xl">
     <!-- Brand: deployment logo shadows /img/logo.svg; shown in a light chip so any mark stays legible on the dark rail. -->
-    <a id="brand" th:href="@{/admin}" class="flex items-center gap-3 px-4 py-5">
+    <a id="brand" th:href="@{/}" class="flex items-center gap-3 px-4 py-5">
         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
             <img id="brand-logo" th:src="@{/img/logo.svg}" alt="Logo" class="h-full w-full object-contain"/>
         </span>
@@ -28,6 +28,7 @@
     </a>
 
     <nav id="main-nav" class="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
+        <th:block sec:authorize="hasAuthority('VIEW_RECEIVABLES')">
         <a id="nav-dashboard" th:href="@{/admin}" class="nav-link"
            th:classappend="${active == 'dashboard'} ? 'nav-link-active' : ''">
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-3a1 1 0 01-1-1v-3H9v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"/></svg>
@@ -40,7 +41,7 @@
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
             <span>Faktur</span>
         </a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATOR')" id="nav-bulk-upload" th:href="@{/admin/bulk-uploads}" class="nav-link"
+        <a sec:authorize="hasAuthority('MANAGE_RECEIVABLES')" id="nav-bulk-upload" th:href="@{/admin/bulk-uploads}" class="nav-link"
            th:classappend="${active == 'bulk-upload'} ? 'nav-link-active' : ''">
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z"/><path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z"/></svg>
             <span>Unggah Massal</span>
@@ -83,7 +84,7 @@
             <span>Tipe Faktur</span>
         </a>
 
-        <div class="nav-section">Lainnya</div>
+        <div class="nav-section">Laporan</div>
         <a id="nav-reports" th:href="@{/admin/reports/aging}" class="nav-link"
            th:classappend="${active == 'reports'} ? 'nav-link-active' : ''">
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
@@ -94,15 +95,21 @@
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
             <span>Log Audit</span>
         </a>
-        <a id="nav-operators" sec:authorize="hasRole('ADMIN')" th:href="@{/admin/operators}" class="nav-link"
+        </th:block>
+
+        <div class="nav-section" sec:authorize="hasAnyAuthority('MANAGE_USERS','MANAGE_API_CLIENTS','API_CLIENT_CREDENTIALS')">Pengaturan</div>
+        <a id="nav-operators" sec:authorize="hasAuthority('MANAGE_USERS')" th:href="@{/admin/operators}" class="nav-link"
            th:classappend="${active == 'operators'} ? 'nav-link-active' : ''">
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
-            <span>Operator</span>
+            <span>Pengguna</span>
         </a>
-        <a id="nav-api-clients" sec:authorize="hasRole('ADMIN')" th:href="@{/admin/api-clients}" class="nav-link"
+        <a id="nav-api-clients" sec:authorize="hasAuthority('MANAGE_API_CLIENTS')" th:href="@{/admin/api-clients}" class="nav-link"
            th:classappend="${active == 'api-clients'} ? 'nav-link-active' : ''">
             <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clip-rule="evenodd"/></svg>
             <span>Klien API</span>
+        </a>
+        <a id="nav-developer" sec:authorize="hasAuthority('API_CLIENT_CREDENTIALS')" th:href="@{/developer}" class="nav-link">
+            <span>Kredensial API</span>
         </a>
     </nav>
 

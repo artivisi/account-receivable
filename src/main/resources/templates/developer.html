@@ -13,6 +13,8 @@
         </div>
         <div class="flex items-center gap-4 text-sm">
             <span id="current-user" sec:authentication="name" class="font-medium text-white">user</span>
+            <a id="link-home" sec:authorize="hasAnyAuthority('VIEW_RECEIVABLES','MANAGE_USERS','MANAGE_API_CLIENTS')"
+               class="text-primary-200 hover:text-white hover:underline" th:href="@{/}">Menu Utama</a>
             <a id="link-change-password" class="text-primary-200 hover:text-white hover:underline" th:href="@{/change-password}">Ganti Kata Sandi</a>
             <form th:action="@{/logout}" method="post" class="contents">
                 <button id="btn-logout" type="submit" class="text-primary-200 hover:text-white hover:underline">Keluar</button>

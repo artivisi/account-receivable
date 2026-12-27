@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * The one page of a DEVELOPER: the API client of the application that person maintains, and the
+ * The page of a user who holds API_CLIENT_CREDENTIALS: the API client of the application that person maintains, and the
  * replacement of its secret. The client is read off the logged-in user on every request and never
  * taken from the request, so there is no id to tamper with.
  */

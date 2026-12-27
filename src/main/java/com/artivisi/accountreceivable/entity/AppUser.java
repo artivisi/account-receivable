@@ -26,12 +26,20 @@ public class AppUser extends BaseEntity {
      */
     private String email;
 
-    @Enumerated(EnumType.STRING)
-    private UserRole role;
-
     private boolean enabled;
 
-    /** The one API client a DEVELOPER manages. Null for every other role. */
+    /**
+     * What the user may do; the names are the authorities of the session. Changes take effect at
+     * the next login, because a session keeps the authorities it was opened with.
+     */
+    @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.CollectionTable(name = "app_user_permission",
+            joinColumns = @jakarta.persistence.JoinColumn(name = "id_app_user"))
+    @jakarta.persistence.Column(name = "permission")
+    @Enumerated(EnumType.STRING)
+    private java.util.Set<Permission> permissions = new java.util.TreeSet<>();
+
+    /** The API client whose secret the user may replace. Set exactly when the user holds API_CLIENT_CREDENTIALS. */
     @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.EAGER)
     @jakarta.persistence.JoinColumn(name = "id_api_client")
     private ApiClient apiClient;
@@ -39,9 +47,7 @@ public class AppUser extends BaseEntity {
     /** Set on creation and admin reset; the user must set their own password at next login. */
     private boolean mustChangePassword;
 
-    /**
-     * May allocate or refund parked payments. Not implied by any role: an ADMIN grants it per user,
-     * and holds it only if granted too.
-     */
-    private boolean resolveUnappliedCash;
+    public boolean has(Permission permission) {
+        return permissions.contains(permission);
+    }
 }

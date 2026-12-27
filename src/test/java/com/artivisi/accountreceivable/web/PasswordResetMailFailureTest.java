@@ -1,7 +1,7 @@
 package com.artivisi.accountreceivable.web;
 
 import com.artivisi.accountreceivable.AbstractIntegrationTest;
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.support.Grants;
 import com.artivisi.accountreceivable.service.OperatorService;
 import com.artivisi.accountreceivable.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
@@ -35,8 +35,8 @@ class PasswordResetMailFailureTest extends AbstractIntegrationTest {
     @Test
     void refusedMail_fails_andLeavesNoToken() {
         doThrow(new MailSendException("smtp down")).when(mailSender).send(any(SimpleMailMessage.class));
-        operatorService.create("mailfail", "Mail Failure", UserRole.OPERATOR, "mailfail@example.test",
-                "rahasia-panjang-mailfail");
+        operatorService.create("mailfail", "Mail Failure", "mailfail@example.test",
+                "rahasia-panjang-mailfail", Grants.STAFF, null);
 
         assertThatThrownBy(() -> service.request("mailfail@example.test")).isInstanceOf(MailSendException.class);
 

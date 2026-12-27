@@ -1,4 +1,4 @@
-# 7. Audit & Operator
+# 7. Audit & Pengguna
 
 ## Log audit
 
@@ -18,49 +18,53 @@ entitas terkait, dan rincian.
 Log audit bersifat hanya-baca dan menjadi jejak tak terbantahkan untuk penerbitan faktur,
 hapus buku, pembayaran, dan tindakan lain.
 
-## Operator (manajemen pengguna)
+## Pengguna dan hak akses
 
-Menu **Operators** (khusus peran **ADMIN**) mengelola pengguna aplikasi.
+Menu **Pengguna** mengelola pengguna aplikasi dan hanya tampil bagi pengguna dengan hak Kelola
+pengguna. Daftar menampilkan username, email, hak akses, dan status setiap pengguna.
 
-![Manajemen operator](screenshots/19-operators.png)
+![Daftar pengguna](screenshots/19-operators.png)
 
-### Menambah operator
+### Menambah pengguna
 
-Isi formulir di bagian atas:
+Klik **+ Pengguna Baru**, lalu isi formulir:
 
 | Kolom | Keterangan |
 |-------|------------|
 | Username | nama pengguna unik untuk login |
-| Nama Tampilan | nama tampilan |
-| Role | `ADMIN`, `OPERATOR`, `VIEWER` (baca saja), atau `DEVELOPER` |
-| Klien API | hanya untuk role `DEVELOPER`: aplikasi yang kredensialnya dikelola pengguna ini |
+| Nama Tampilan | nama lengkap |
 | Email | alamat tujuan tautan lupa kata sandi; satu alamat untuk satu pengguna |
-| Kata Sandi | kata sandi awal, minimal 12 karakter; wajib diganti saat login pertama |
+| Kata Sandi Sementara | minimal 12 karakter; wajib diganti saat login pertama |
+| Hak Akses | centang hak yang diberikan, minimal satu (daftar hak ada di [Pendahuluan](01-pendahuluan-dan-navigasi.md)) |
+| Klien API | wajib dipilih untuk hak Kredensial klien API, kosong untuk pengguna lain |
 
-Klik **Buat**. Pengguna baru muncul di tabel.
+Klik **Buat**. Halaman pengguna tersebut terbuka.
+
+### Mengubah pengguna
+
+Klik **Ubah** pada baris pengguna. Halaman pengguna memuat empat bagian, masing-masing dengan
+tombol simpannya sendiri.
+
+![Halaman pengguna](screenshots/19a-operator-detail.png)
+
+- **Hak Akses** — centang atau hapus centang, lalu klik **Simpan Hak Akses**. Perubahan berlaku
+  setelah pengguna tersebut login ulang. Hak Kelola pengguna tidak dapat dicabut dari satu-satunya
+  pengguna aktif yang memilikinya.
+- **Email** — isi atau ganti, lalu klik **Simpan Email**. Pengguna tanpa email tidak dapat
+  menggunakan **Lupa kata sandi?**.
+- **Kata Sandi Sementara** — isi minimal 12 karakter, lalu klik **Pasang Kata Sandi**. Pengguna wajib
+  menggantinya saat login berikutnya.
+- **Status** — **Nonaktifkan** mencegah pengguna login tanpa menghapus data dan riwayat auditnya;
+  **Aktifkan** mengembalikannya.
 
 ### Akun developer
 
-Akun dengan role `DEVELOPER` untuk developer aplikasi sumber. Setelah login, akun ini hanya membuka
-halaman **Kredensial API**: Client ID, status, waktu penggantian terakhir, dan tombol **Ganti Client
-Secret** untuk Klien API yang dipilih saat akun dibuat. Menu lain tidak dapat dibuka.
+Akun untuk developer aplikasi sumber: hak Kredensial klien API dengan Klien API aplikasinya. Tanpa
+hak lain, akun ini setelah login hanya membuka halaman **Kredensial API**: Client ID, status, waktu
+penggantian terakhir, dan tombol **Ganti Client Secret**.
 
 Client Secret baru tampil satu kali setelah diganti. Client Secret lama dan semua *access token* yang
 sudah terbit langsung tidak berlaku.
 
-### Mengubah email
-
-Kolom **Email** pada setiap baris dapat diisi atau diganti, lalu klik **Simpan**. Pengguna dengan kolom
-email kosong tidak dapat menggunakan **Lupa kata sandi?**.
-
-### Reset kata sandi oleh ADMIN
-
-Isi kata sandi sementara (minimal 12 karakter) pada kolom **Reset Kata Sandi** di baris pengguna, lalu klik **Reset**.
-Pengguna wajib menggantinya saat login berikutnya.
-
-### Mengaktifkan / menonaktifkan
-
-Kolom **Enabled** menampilkan status akun. Tombol **Disable/Enable** pada setiap baris mengubah
-status: pengguna yang dinonaktifkan tidak dapat login, tanpa perlu menghapus akunnya. Pengguna admin
-awal (`admin`) berasal dari konfigurasi dan selalu ada saat aplikasi pertama dijalankan.
-</content>
+Pengguna awal (`ar.admin.username`) dibuat dari konfigurasi saat aplikasi pertama dijalankan, dengan
+semua hak kecuali Selesaikan pembayaran tertahan dan Kredensial klien API.

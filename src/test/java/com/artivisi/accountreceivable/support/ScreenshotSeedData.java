@@ -1,6 +1,6 @@
 package com.artivisi.accountreceivable.support;
 
-import com.artivisi.accountreceivable.entity.UserRole;
+
 import com.artivisi.accountreceivable.service.OperatorService;
 import io.restassured.response.Response;
 
@@ -109,8 +109,8 @@ public class ScreenshotSeedData {
 
         // ---- A second operator (no open API for user management) -----------
         if (operatorService.list().stream().noneMatch(u -> u.getUsername().equals("operator1"))) {
-            operatorService.create("operator1", "Operator Piutang", UserRole.OPERATOR, "operator1@example.test",
-                    "operator1-secret");
+            operatorService.create("operator1", "Operator Piutang", "operator1@example.test",
+                    "operator1-secret", Grants.STAFF, null);
         }
 
         return new Seeded(

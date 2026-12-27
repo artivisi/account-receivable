@@ -1,6 +1,6 @@
 package com.artivisi.accountreceivable.ui;
 
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.support.Grants;
 import com.artivisi.accountreceivable.exception.InvalidRequestException;
 import com.artivisi.accountreceivable.service.ApiClientService;
 import com.microsoft.playwright.APIResponse;
@@ -30,16 +30,16 @@ class DeveloperUiTest extends PlaywrightTestBase {
         String username = "dev" + unique();
 
         loginAsAdmin();
-        page.navigate(baseUrl() + "/admin/operators");
+        page.navigate(baseUrl() + "/admin/operators/new");
         page.fill("#operator-username", username);
         page.fill("#operator-display-name", "Developer " + username);
-        page.selectOption("#operator-role", "DEVELOPER");
+        page.check("#perm-API_CLIENT_CREDENTIALS");
         page.fill("#operator-email", username + "@example.test");
         page.selectOption("#operator-api-client", original.client().getId());
         page.fill("#operator-password", "rahasia-panjang-" + username);
         page.click("#btn-create-operator");
-        page.waitForURL("**/admin/operators");
         assertThat(page.locator("#flash-msg")).containsText("berhasil dibuat");
+        page.click("#link-back-to-operators");
         assertThat(page.locator("#operator-client-" + username)).hasText("Aplikasi Akademik " + code);
         context.clearCookies();
 
@@ -125,39 +125,39 @@ class DeveloperUiTest extends PlaywrightTestBase {
     @Test
     void developerNeedsAClient_andOnlyADeveloperHasOne() {
         ApiClientService.Credentials client = apiClientService.create("rule-" + unique(), "Aplikasi Aturan");
-        assertThatThrownBy(() -> operatorService.create("nodev" + unique(), "Tanpa Klien", UserRole.DEVELOPER,
-                "nodev" + unique() + "@example.test", "rahasia-panjang-nodev"))
+        assertThatThrownBy(() -> operatorService.create("nodev" + unique(), "Tanpa Klien",
+                "nodev" + unique() + "@example.test", "rahasia-panjang-nodev", Grants.CLIENT_CREDENTIALS, null))
                 .isInstanceOf(InvalidRequestException.class);
 
         String username = "op" + unique();
         loginAsAdmin();
-        page.navigate(baseUrl() + "/admin/operators");
+        page.navigate(baseUrl() + "/admin/operators/new");
         page.fill("#operator-username", username);
         page.fill("#operator-display-name", "Operator " + username);
-        page.selectOption("#operator-role", "OPERATOR");
+        page.check("#perm-VIEW_RECEIVABLES");
         page.fill("#operator-email", username + "@example.test");
         page.selectOption("#operator-api-client", client.client().getId());
         page.fill("#operator-password", "rahasia-panjang-" + username);
         page.click("#btn-create-operator");
-        page.waitForURL("**/admin/operators");
-        assertThat(page.locator("#flash-error")).containsText("hanya untuk role DEVELOPER");
-        assertThat(page.locator("#operator-row-" + username)).hasCount(0);
+        page.waitForURL("**/admin/operators/new");
+        assertThat(page.locator("#flash-error")).containsText("Klien API hanya untuk hak Kredensial klien API");
 
         page.fill("#operator-username", username);
         page.fill("#operator-display-name", "Developer " + username);
-        page.selectOption("#operator-role", "DEVELOPER");
+        page.check("#perm-API_CLIENT_CREDENTIALS");
         page.fill("#operator-email", username + "@example.test");
         page.fill("#operator-password", "rahasia-panjang-" + username);
         page.click("#btn-create-operator");
-        page.waitForURL("**/admin/operators");
-        assertThat(page.locator("#flash-error")).containsText("wajib memiliki Klien API");
+        page.waitForURL("**/admin/operators/new");
+        assertThat(page.locator("#flash-error")).containsText("memerlukan Klien API");
+        page.navigate(baseUrl() + "/admin/operators");
         assertThat(page.locator("#operator-row-" + username)).hasCount(0);
     }
 
     private String newDeveloper(ApiClientService.Credentials client) {
         String username = "dev" + unique();
-        operatorService.createDeveloper(username, "Developer " + username, username + "@example.test",
-                client.client().getId(), "rahasia-panjang-" + username);
+        operatorService.create(username, "Developer " + username, username + "@example.test",
+                "rahasia-panjang-" + username, Grants.CLIENT_CREDENTIALS, client.client().getId());
         return username;
     }
 

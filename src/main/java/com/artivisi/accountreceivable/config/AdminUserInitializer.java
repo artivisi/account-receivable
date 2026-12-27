@@ -1,7 +1,7 @@
 package com.artivisi.accountreceivable.config;
 
 import com.artivisi.accountreceivable.entity.AppUser;
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.entity.Permission;
 import com.artivisi.accountreceivable.repository.AppUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +31,11 @@ public class AdminUserInitializer {
             admin.setUsername(properties.username());
             admin.setPasswordHash(passwordEncoder.encode(properties.password()));
             admin.setDisplayName("Administrator");
-            admin.setRole(UserRole.ADMIN);
+            // Everything a first user needs to set the deployment up. The rights over parked payments
+            // and over one API client's secret are granted to a person, on the user page.
+            admin.getPermissions().addAll(java.util.EnumSet.of(Permission.VIEW_RECEIVABLES,
+                    Permission.MANAGE_RECEIVABLES, Permission.RECORD_PAYMENT, Permission.CREDIT_AND_WRITE_OFF,
+                    Permission.MANAGE_USERS, Permission.MANAGE_API_CLIENTS));
             admin.setEnabled(true);
             admin.setMustChangePassword(true);
             repository.save(admin);

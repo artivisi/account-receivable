@@ -1,6 +1,6 @@
 package com.artivisi.accountreceivable.ui;
 
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.support.Grants;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.options.FormData;
 import com.microsoft.playwright.options.RequestOptions;
@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * VIEWER reads and changes nothing. The refusal is checked on the server with a valid CSRF token,
- * so a 403 here can only come from the role: a missing token would be refused for any role and
+ * so a 403 here can only come from the missing permission: a missing token would be refused for any user and
  * would prove nothing.
  */
 class ViewerUiTest extends PlaywrightTestBase {
@@ -67,7 +67,7 @@ class ViewerUiTest extends PlaywrightTestBase {
     private String loginAsViewer() {
         String username = "viewer" + unique();
         String password = "rahasia-" + username;
-        operatorService.create(username, "Viewer " + username, UserRole.VIEWER, username + "@example.test", password);
+        operatorService.create(username, "Viewer " + username, username + "@example.test", password, Grants.VIEW, null);
         login(username, password);
         return username;
     }

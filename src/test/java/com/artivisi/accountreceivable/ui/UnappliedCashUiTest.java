@@ -1,6 +1,6 @@
 package com.artivisi.accountreceivable.ui;
 
-import com.artivisi.accountreceivable.entity.UserRole;
+import com.artivisi.accountreceivable.support.Grants;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.options.FormData;
 import com.microsoft.playwright.options.RequestOptions;
@@ -15,7 +15,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Resolving a parked payment from the admin UI. The right to do it is separate from the role, so
+ * Resolving a parked payment from the admin UI. The right to do it is separate from every other permission, so
  * the refusal is checked on the server with a valid CSRF token, as {@link ViewerUiTest} does.
  */
 class UnappliedCashUiTest extends PlaywrightTestBase {
@@ -55,8 +55,8 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
 
     private String createOperator() {
         String username = "kas" + unique();
-        operatorService.create(username, "Operator " + username, UserRole.OPERATOR, username + "@example.test",
-                "rahasia-" + username);
+        operatorService.create(username, "Operator " + username, username + "@example.test",
+                "rahasia-" + username, Grants.STAFF, null);
         return username;
     }
 
@@ -132,12 +132,16 @@ class UnappliedCashUiTest extends PlaywrightTestBase {
         Parked parked = park(400_000, 300_000);
         String username = createOperator();
 
-        // No role carries the right: the admin grants it to the operator by name.
+        // The right is granted to the user by name, on that user's page.
         loginAsAdmin();
         page.navigate(baseUrl() + "/admin/operators");
-        assertThat(page.locator("#resolve-cash-state-" + username)).hasText("TIDAK");
-        page.click("#btn-toggle-resolve-cash-" + username);
-        assertThat(page.locator("#resolve-cash-state-" + username)).hasText("BOLEH");
+        assertThat(page.locator("#operator-permissions-" + username)).not().containsText("Selesaikan pembayaran tertahan");
+        page.click("#btn-edit-operator-" + username);
+        assertThat(page.locator("#perm-RESOLVE_UNAPPLIED_CASH")).not().isChecked();
+        page.check("#perm-RESOLVE_UNAPPLIED_CASH");
+        page.click("#btn-save-permissions");
+        assertThat(page.locator("#flash-msg")).containsText("Hak akses sudah disimpan");
+        assertThat(page.locator("#perm-RESOLVE_UNAPPLIED_CASH")).isChecked();
         context.clearCookies();
 
         login(username, "rahasia-" + username);

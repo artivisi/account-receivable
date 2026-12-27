@@ -8,7 +8,7 @@ Buka `/login`, isi **Username** dan **Kata Sandi**, lalu klik **Masuk**.
 
 Pengguna admin awal dibuat otomatis saat aplikasi pertama kali dijalankan, dari konfigurasi
 `ar.admin.username` / `ar.admin.password`. Pengguna tambahan dikelola di menu
-[Operators](07-audit-operator.md) (khusus peran ADMIN).
+[Pengguna](07-audit-operator.md) oleh pengguna dengan hak Kelola pengguna.
 
 Jika username atau kata sandi salah, muncul pesan "Username atau kata sandi salah." Setelah logout,
 tampil pemberitahuan "Sesi sudah diakhiri."
@@ -23,16 +23,26 @@ tampil pemberitahuan "Sesi sudah diakhiri."
 
 Tautan hanya dapat digunakan satu kali dan kedaluwarsa setelah waktu yang tertulis pada email.
 Permintaan kedua dalam satu menit tidak mengirim email baru. Akun tanpa alamat email diatur ulang
-oleh ADMIN di menu Operator.
+di menu Pengguna oleh pengguna dengan hak Kelola pengguna.
 
-## Peran pengguna
+## Hak akses
 
-| Peran | Akses |
-|-------|-------|
-| `ADMIN` | seluruh menu, termasuk **Operators** (manajemen pengguna) |
-| `OPERATOR` | seluruh menu operasional kecuali manajemen pengguna |
-| `VIEWER` | baca saja: seluruh halaman dapat dibuka, tetapi tidak ada tombol aksi, formulir baru/ubah, atau unggah massal |
-| `DEVELOPER` | hanya halaman **Kredensial API** milik satu Klien API: melihat Client ID dan mengganti Client Secret |
+Aplikasi tidak mengenal peran. Setiap pengguna menerima hak akses satu per satu di menu
+[Pengguna](07-audit-operator.md).
+
+| Hak akses | Cakupan |
+|-----------|---------|
+| Lihat data piutang | membuka semua halaman piutang dan laporan tanpa tombol aksi |
+| Kelola piutang | debitur, tipe faktur, faktur, unggah massal, jatuh tempo, tagihan VA, temuan piutang, dunning |
+| Catat pembayaran | mencatat pembayaran yang diterima di luar VA |
+| Kredit dan hapus buku | menerbitkan nota kredit dan memutuskan antrean hapus buku |
+| Selesaikan pembayaran tertahan | mengalokasikan pembayaran yang belum teralokasi atau mencatat pengembaliannya |
+| Kelola pengguna | membuat pengguna, mengatur hak akses, memasang kata sandi sementara |
+| Kelola klien API | mendaftarkan dan menonaktifkan klien API, mengganti Client Secret |
+| Kredensial klien API | melihat Client ID dan mengganti Client Secret satu klien API |
+
+Empat hak dari Kelola piutang hingga Selesaikan pembayaran tertahan memerlukan hak Lihat data
+piutang. Setelah login, pengguna masuk ke halaman pertama yang dapat dibukanya.
 
 ## Navigasi
 
@@ -42,8 +52,8 @@ aplikasi berada di atas; menu dikelompokkan agar mudah ditemukan:
 - **Dashboard**
 - **Master** — Debtors, Types
 - **Piutang** — Invoices, Charges, Dunning
-- **Keuangan** — Reports
-- **Sistem** — Audit, Operators (hanya ADMIN)
+- **Laporan** — Reports, Audit
+- **Pengaturan** — Pengguna, Klien API, Kredensial API (masing-masing hanya tampil bagi pemilik haknya)
 
 Nama pengguna yang sedang masuk dan tombol **Logout** berada di bagian bawah panel. Logo bersifat
 per-deployment (lihat [README](README.md)); ArtiVisi tercantum sebagai *Developed by* di kaki panel.

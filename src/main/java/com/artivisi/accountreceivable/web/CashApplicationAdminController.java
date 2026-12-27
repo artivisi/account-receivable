@@ -91,7 +91,7 @@ public class CashApplicationAdminController {
 
     /**
      * One payment: where its money went and, while some is held, the actions that move it. Readable
-     * by every role; the three POSTs below need the RESOLVE_UNAPPLIED_CASH authority, enforced in
+     * with VIEW_RECEIVABLES; the three POSTs below need the RESOLVE_UNAPPLIED_CASH authority, enforced in
      * {@code SecurityConfig} and not here.
      */
     @GetMapping("/{id}")

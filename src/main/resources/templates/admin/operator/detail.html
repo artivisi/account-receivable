@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Pengguna')}"></head>
+<body class="min-h-screen bg-slate-50 text-slate-900 md:pl-60">
+<div th:replace="~{fragments :: sidebar('operators')}"></div>
+<main class="mx-auto max-w-3xl px-4 py-8 space-y-6">
+    <div>
+        <a id="link-back-to-operators" class="text-sm text-primary-700 hover:underline" th:href="@{/admin/operators}">&lsaquo; Pengguna</a>
+        <div class="mt-1 flex items-center gap-3">
+            <h1 id="page-title" class="font-mono text-2xl font-semibold text-slate-900" th:text="${operator.username}">username</h1>
+            <span id="operator-state" th:class="${operator.enabled} ? 'badge-ok' : 'badge-muted'"
+                  th:text="${operator.enabled} ? 'AKTIF' : 'NONAKTIF'"></span>
+        </div>
+        <p id="operator-display-name" class="text-sm text-slate-500" th:text="${operator.displayName}"></p>
+    </div>
+    <div id="flash-msg" th:if="${msg}" class="rounded-md bg-accent-50 px-3 py-2 text-sm text-accent-700" th:text="${msg}"></div>
+    <div id="flash-error" th:if="${error}" class="rounded-md bg-red-50 px-3 py-2 text-sm text-rose-700" th:text="${error}"></div>
+
+    <form id="permissions-form" class="card space-y-4 p-6" method="post"
+          th:action="@{/admin/operators/{id}/permissions(id=${operator.id})}">
+        <div>
+            <div class="text-sm font-semibold text-slate-700">Hak Akses</div>
+            <p class="text-xs text-slate-500">Perubahan berlaku setelah pengguna login ulang.</p>
+        </div>
+        <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <label th:each="p : ${permissions}" class="flex cursor-pointer items-start gap-3 px-4 py-3">
+                <input th:id="'perm-' + ${p.name()}" type="checkbox" name="permissions" th:value="${p.name()}"
+                       th:checked="${operator.has(p)}" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary-600"/>
+                <span>
+                    <span class="block text-sm font-medium text-slate-800" th:text="${p.label}"></span>
+                    <span class="block text-xs text-slate-500" th:text="${p.description}"></span>
+                </span>
+            </label>
+        </div>
+        <div>
+            <label class="label" for="operator-api-client">Klien API</label>
+            <select id="operator-api-client" class="input" name="apiClientId">
+                <option value="">—</option>
+                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${operator.apiClient != null and operator.apiClient.id == c.id}"></option>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Wajib dipilih untuk hak Kredensial klien API dan dikosongkan untuk pengguna tanpa hak tersebut.</p>
+        </div>
+        <button id="btn-save-permissions" class="btn-primary" type="submit">Simpan Hak Akses</button>
+    </form>
+
+    <form id="email-form" class="card space-y-3 p-6" method="post" th:action="@{/admin/operators/{id}/email(id=${operator.id})}">
+        <div>
+            <label class="text-sm font-semibold text-slate-700" for="input-email">Email</label>
+            <p class="text-xs text-slate-500">Alamat tujuan tautan atur ulang kata sandi. Pengguna tanpa email hanya dapat dibantu dengan kata sandi sementara.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <input id="input-email" class="input" type="email" name="email" th:value="${operator.email}" placeholder="belum ada email"/>
+            <button id="btn-set-email" class="btn-ghost whitespace-nowrap" type="submit">Simpan Email</button>
+        </div>
+    </form>
+
+    <form id="reset-password-form" class="card space-y-3 p-6" method="post"
+          th:action="@{/admin/operators/{id}/reset-password(id=${operator.id})}">
+        <div>
+            <label class="text-sm font-semibold text-slate-700" for="input-reset-password">Kata Sandi Sementara</label>
+            <p class="text-xs text-slate-500">Minimal 12 karakter. Pengguna wajib menggantinya saat login berikutnya.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <input id="input-reset-password" class="input" type="password" name="password" minlength="12" required/>
+            <button id="btn-reset-operator-password" class="btn-ghost whitespace-nowrap" type="submit">Pasang Kata Sandi</button>
+        </div>
+    </form>
+
+    <form id="enabled-form" class="card flex flex-wrap items-center justify-between gap-3 p-6" method="post"
+          th:action="@{/admin/operators/{id}/enabled(id=${operator.id})}">
+        <input type="hidden" name="enabled" th:value="${!operator.enabled}"/>
+        <div>
+            <div class="text-sm font-semibold text-slate-700">Status</div>
+            <p class="text-xs text-slate-500" th:text="${operator.enabled}
+                ? 'Pengguna nonaktif tidak dapat login. Data dan riwayat auditnya tetap tersimpan.'
+                : 'Pengguna ini nonaktif dan tidak dapat login.'"></p>
+        </div>
+        <button id="btn-toggle-operator" type="submit" th:class="${operator.enabled} ? 'btn-danger' : 'btn-ghost'"
+                th:text="${operator.enabled} ? 'Nonaktifkan' : 'Aktifkan'">Toggle</button>
+    </form>
+</main>
+</body>
+</html>
