@@ -11,7 +11,7 @@
     <form id="search-form" method="get" th:action="@{/admin/audit}" class="toolbar mb-4 flex flex-wrap items-center gap-3">
         <input id="audit-search" class="input max-w-xs" type="text" name="q"
                placeholder="Cari aktor / jenis event / detail" th:value="${q}"/>
-        <select id="audit-channel" class="input max-w-[14rem]" name="channel">
+        <select id="audit-channel" class="input w-56" name="channel">
             <option value="">Semua kanal</option>
             <option th:each="c : ${channels}" th:value="${c.name()}" th:text="${c.label}" th:selected="${c == channel}"></option>
         </select>
