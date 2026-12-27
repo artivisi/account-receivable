@@ -1,5 +1,6 @@
 package com.artivisi.accountreceivable.contract;
 
+import com.artivisi.accountreceivable.service.AuditOrigin;
 import com.artivisi.accountreceivable.entity.ContractCommand;
 import com.artivisi.accountreceivable.entity.ContractFailure;
 import com.artivisi.accountreceivable.repository.ContractCommandRepository;
@@ -137,10 +138,11 @@ public class ContractCommandHandler {
             }
         }
 
-        try {
-            ContractCommandService.CommandResult result =
-                    commands.execute(type, payload, root.path("producer").asText("unknown"));
-            remember(idempotencyKey, type, result.messageKey(), result.resultTopic(), result.resultPayload());
+        String producer = root.path("producer").asText("unknown");
+        try (AuditOrigin.Scope origin = AuditOrigin.kafka(producer)) {
+            ContractCommandService.CommandResult result = commands.execute(type, payload, producer);
+            remember(idempotencyKey, type, producer, result.messageKey(), result.resultTopic(),
+                    result.resultPayload());
         } catch (ContractRejectedException e) {
             // Answered, but deliberately not remembered. Idempotency exists so a repeat cannot create
             // a second invoice; a rejection created nothing, so re-running one risks nothing either.
@@ -174,13 +176,15 @@ public class ContractCommandHandler {
         return events.invoiceRejected(debtorCode, correlationId, code, reason);
     }
 
-    protected void remember(String idempotencyKey, String type, String debtorCode, String topic, String result) {
+    protected void remember(String idempotencyKey, String type, String producer, String debtorCode, String topic,
+                            String result) {
         if (idempotencyKey == null) {
             return;
         }
         ContractCommand row = new ContractCommand();
         row.setIdempotencyKey(idempotencyKey);
         row.setCommandType(type);
+        row.setProducer(producer);
         row.setMessageKey(debtorCode == null ? idempotencyKey : debtorCode);
         row.setResultTopic(topic);
         row.setResultPayload(result);

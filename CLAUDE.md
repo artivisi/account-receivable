@@ -139,6 +139,10 @@ refused there, because the API has no CSRF protection. Clients are registered by
   exists, so none has to be deployed; disabling a client or rotating its secret ends its tokens at
   once (`ApiClientService`).
 - The client is the audit actor of its calls and the `sourceClient` of an invoice it issues.
+- **Every audit row names its channel** (`audit_event.channel`: UI, API, KAFKA, WEBHOOK, INTERNAL)
+  beside the actor: the user, the API client, or the producer a Kafka command names for itself;
+  `system` where nobody is named. `AuditService` reads it off the request; the contract handler
+  marks its thread with `AuditOrigin`. Rows from before V25 have no channel and are not backfilled.
 - **The source application of a bill is read off its type** (`invoice_type.id_source_client`, set on
   the Tipe Faktur form), and it is an API client record, so an application exists once. The client
   that made the call is a different fact: bills that arrive through an intermediary all carry the

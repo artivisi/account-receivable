@@ -21,6 +21,8 @@ public class ContractCommand extends BaseEntity {
 
     private String idempotencyKey;
     private String commandType;
+    /** The producer the message named for itself. Null on rows from before it was stored. */
+    private String producer;
     private String messageKey;
     private String resultTopic;
     private String resultPayload;

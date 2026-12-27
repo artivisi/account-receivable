@@ -9,7 +9,7 @@ set `md:pl-60` on `<body>` so content clears the fixed rail. Palette is navy (`#
 the payment-gateway sibling's indigo/green (a deliberate product decision, not an oversight; each
 product keeps its own palette). The rail groups nav links into **Piutang** (Faktur, Unggah Massal),
 **Penagihan** (Tagihan VA, Aplikasi Kas, Dunning), **Master Data** (Debitur, Tipe Faktur), and
-**Lainnya** (Laporan, Log Audit, Operator). Admin UI labels — nav, page copy, buttons — are in
+**Laporan** (Laporan, Log Audit) and **Pengaturan** (Pengguna, Klien API, Kredensial API). Admin UI labels — nav, page copy, buttons — are in
 Indonesian; raw codes/enums (invoice status values, gateway charge types, etc.) stay in their
 English/Latin form.
 

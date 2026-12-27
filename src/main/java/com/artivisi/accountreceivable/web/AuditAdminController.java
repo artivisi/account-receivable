@@ -26,9 +26,14 @@ public class AuditAdminController {
 
     @GetMapping
     public String list(@RequestParam(required = false) String q,
+                       @RequestParam(required = false) com.artivisi.accountreceivable.entity.AuditChannel channel,
                        @RequestParam(defaultValue = "0") int page,
                        Model model) {
-        Page<AuditEvent> pageInfo = service.page(q, PageRequest.of(page, SIZE, Sort.by("createdAt").descending()));
+        Page<AuditEvent> pageInfo = service.page(q, channel,
+                PageRequest.of(page, SIZE, Sort.by("createdAt").descending()));
+        model.addAttribute("channels", com.artivisi.accountreceivable.entity.AuditChannel.values());
+        model.addAttribute("channel", channel);
+        model.addAttribute("pagePath", channel == null ? "/admin/audit" : "/admin/audit?channel=" + channel.name());
         model.addAttribute("events", pageInfo.getContent());
         model.addAttribute("pageInfo", pageInfo);
         model.addAttribute("q", q);

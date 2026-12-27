@@ -9,11 +9,23 @@ entitas terkait, dan rincian.
 
 | Kolom | Keterangan |
 |-------|------------|
-| When | waktu peristiwa |
-| Actor | pengguna pelaku |
-| Event | jenis peristiwa (mis. `INVOICE_ISSUED`, `INVOICE_WRITTEN_OFF`) |
-| Entity | entitas dan id yang terpengaruh |
+| Waktu | waktu peristiwa |
+| Kanal | jalur masuk perubahan (lihat tabel di bawah) |
+| Aktor | pelaku: username, kode klien API, atau nama aplikasi pengirim *message* Kafka; `system` bila tidak ada pelaku bernama |
+| Jenis Event | jenis peristiwa (mis. `INVOICE_ISSUED`, `INVOICE_WRITTEN_OFF`) |
+| Entitas | entitas dan id yang terpengaruh |
 | Detail | rincian tambahan |
+
+| Kanal | Asal perubahan |
+|-------|----------------|
+| Layar admin | pengguna yang login, atau halaman lupa kata sandi |
+| REST API | klien API dengan *access token* |
+| Kafka | *command* dari aplikasi sumber di *topic* kontrak |
+| Webhook gateway | pemberitahuan pembayaran dari payment gateway |
+| Proses internal | pekerjaan terjadwal aplikasi sendiri |
+
+Pilihan **Semua kanal** di samping kotak pencarian menyaring daftar per kanal. Baris yang dicatat
+sebelum kanal direkam menampilkan tanda `—`.
 
 Log audit bersifat hanya-baca dan menjadi jejak tak terbantahkan untuk penerbitan faktur,
 hapus buku, pembayaran, dan tindakan lain.

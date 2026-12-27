@@ -14,6 +14,17 @@ public interface AuditEventRepository extends JpaRepository<AuditEvent, String> 
 
     List<AuditEvent> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, String entityId);
 
-    Page<AuditEvent> findByActorContainingIgnoreCaseOrEventTypeContainingIgnoreCaseOrDetailContainingIgnoreCase(
-            String actor, String eventType, String detail, Pageable p);
+    /** {@code pattern} is a lower-case LIKE pattern over actor, event type and detail. */
+    @org.springframework.data.jpa.repository.Query("""
+            select e from AuditEvent e
+            where lower(e.actor) like :pattern or lower(e.eventType) like :pattern
+               or lower(coalesce(e.detail, '')) like :pattern""")
+    Page<AuditEvent> search(String pattern, Pageable p);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select e from AuditEvent e
+            where e.channel = :channel
+              and (lower(e.actor) like :pattern or lower(e.eventType) like :pattern
+                   or lower(coalesce(e.detail, '')) like :pattern)""")
+    Page<AuditEvent> search(com.artivisi.accountreceivable.entity.AuditChannel channel, String pattern, Pageable p);
 }
