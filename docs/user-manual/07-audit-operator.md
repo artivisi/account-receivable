@@ -55,7 +55,7 @@ email kosong tidak dapat menggunakan **Lupa kata sandi?**.
 
 ### Reset kata sandi oleh ADMIN
 
-Isi kata sandi sementara (minimal 12 karakter) pada baris pengguna, lalu klik **Reset Kata Sandi**.
+Isi kata sandi sementara (minimal 12 karakter) pada kolom **Reset Kata Sandi** di baris pengguna, lalu klik **Reset**.
 Pengguna wajib menggantinya saat login berikutnya.
 
 ### Mengaktifkan / menonaktifkan
